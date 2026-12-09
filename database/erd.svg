@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="960" height="772" viewBox="0 0 960 772" role="img" aria-labelledby="title describe">
-<title id="title">ADNE SQLite v2</title><desc id="describe">Nine SQLite tables and five foreign key relationships. The student profile, important documents and settings are standalone tables.</desc>
+<title id="title">ADNE SQLite v3</title><desc id="describe">Nine SQLite tables and five foreign key relationships. The student profile, important documents and settings are standalone tables.</desc>
 <rect width="960" height="772" fill="white"/>
 <rect x="42" y="35" width="6" height="42" rx="3" fill="#09B5C8"/>
-<text x="60" y="55" font-size="24" font-weight="700" fill="#033E44">ADNE / SQLite v2</text>
+<text x="60" y="55" font-size="24" font-weight="700" fill="#033E44">ADNE / SQLite v3</text>
 <text x="60" y="75" font-size="12" fill="#033E44">Entity relationship diagram</text>
 <g font-family="Rubik, sans-serif">
 <polyline points="126,240 126,308" fill="none" stroke="#033E44" stroke-width="2"/>
@@ -16,9 +16,9 @@
 <text x="332" y="364" font-size="10" fill="#033E44">0..*</text>
 <polyline points="618,370 662,370" fill="none" stroke="#033E44" stroke-width="2"/>
 <text x="625" y="364" font-size="10" fill="#033E44">1</text>
-<text x="632" y="364" font-size="10" fill="#033E44">0..*</text>
-<polyline points="145,445 145,505" fill="none" stroke="#033E44" stroke-width="2"/>
-<text x="151" y="459" font-size="10" fill="#033E44">0..1</text>
+<text x="639" y="384" font-size="10" fill="#033E44">0..*</text>
+<polyline points="145,459 145,505" fill="none" stroke="#033E44" stroke-width="2"/>
+<text x="151" y="474" font-size="10" fill="#033E44">0..1</text>
 <text x="151" y="498" font-size="10" fill="#033E44">0..*</text>
 <rect x="42" y="104" width="256" height="133" rx="12" fill="#F4FAFB" stroke="#E1F3F5"/>
 <rect x="42" y="104" width="256" height="33" rx="10" fill="#033E44"/>
@@ -61,7 +61,7 @@
 <text x="374" y="391" font-size="13" fill="#033E44">name   TEXT</text>
 <text x="374" y="409" font-size="13" fill="#033E44">weight   REAL</text>
 <text x="374" y="427" font-size="13" fill="#033E44">expected_count   INTEGER</text>
-<rect x="662" y="308" width="256" height="169" rx="12" fill="#F4FAFB" stroke="#E1F3F5"/>
+<rect x="662" y="308" width="256" height="205" rx="12" fill="#F4FAFB" stroke="#E1F3F5"/>
 <rect x="662" y="308" width="256" height="33" rx="10" fill="#033E44"/>
 <text x="674" y="330" font-size="15" font-weight="700" fill="white">evaluations</text>
 <text x="674" y="355" font-size="13" fill="#033E44">id   INTEGER · PK</text>
@@ -71,6 +71,8 @@
 <text x="674" y="427" font-size="13" fill="#033E44">total_points   REAL</text>
 <text x="674" y="445" font-size="13" fill="#033E44">earned_points   REAL</text>
 <text x="674" y="463" font-size="13" fill="#033E44">reminder   INTEGER</text>
+<text x="674" y="481" font-size="13" fill="#033E44">reminder_minute   INTEGER</text>
+<text x="674" y="499" font-size="13" fill="#033E44">notes   TEXT</text>
 <rect x="42" y="505" width="256" height="223" rx="12" fill="#F4FAFB" stroke="#E1F3F5"/>
 <rect x="42" y="505" width="256" height="33" rx="10" fill="#033E44"/>
 <text x="54" y="527" font-size="15" font-weight="700" fill="white">schedule_blocks</text>
@@ -91,10 +93,10 @@
 <text x="374" y="570" font-size="13" fill="#033E44">title   TEXT</text>
 <text x="374" y="588" font-size="13" fill="#033E44">type   TEXT</text>
 <text x="374" y="606" font-size="13" fill="#033E44">content   TEXT</text>
-<rect x="662" y="505" width="256" height="79" rx="12" fill="#F4FAFB" stroke="#E1F3F5"/>
-<rect x="662" y="505" width="256" height="33" rx="10" fill="#033E44"/>
-<text x="674" y="527" font-size="15" font-weight="700" fill="white">settings</text>
-<text x="674" y="552" font-size="13" fill="#033E44">key   TEXT · PK</text>
-<text x="674" y="570" font-size="13" fill="#033E44">value   TEXT</text>
+<rect x="662" y="541" width="256" height="79" rx="12" fill="#F4FAFB" stroke="#E1F3F5"/>
+<rect x="662" y="541" width="256" height="33" rx="10" fill="#033E44"/>
+<text x="674" y="563" font-size="15" font-weight="700" fill="white">settings</text>
+<text x="674" y="588" font-size="13" fill="#033E44">key   TEXT · PK</text>
+<text x="674" y="606" font-size="13" fill="#033E44">value   TEXT</text>
 <text x="42" y="745" font-size="12" fill="#033E44">PK = primary key    ·    FK = foreign key    ·    0..* = zero or more records</text>
 </g></svg>
