@@ -42,6 +42,7 @@ class _ImportantDocumentsState extends State<ImportantDocuments> {
             'Add texts or links you consider important for your degree or enrollment.',
           ),
         ),
+        const SizedBox(height: 16),
         FormFieldText(title, tr('Title'), required: true),
         DropdownButtonFormField<String>(
           initialValue: type,
@@ -49,11 +50,15 @@ class _ImportantDocumentsState extends State<ImportantDocuments> {
           decoration: InputDecoration(labelText: tr('Document type')),
           items: [
             for (final value in _types)
-              DropdownMenuItem(value: value, child: Text(_typeLabel(value))),
+              DropdownMenuItem(
+                value: value,
+                child: Text(_typeLabel(value), overflow: TextOverflow.ellipsis),
+              ),
           ],
           onChanged: (value) => type = value!,
         ),
-        FormFieldText(content, tr('Content'), maxLines: 4),
+        const SizedBox(height: 12),
+        FormFieldText(content, tr('Content'), minLines: 2, maxLines: 4),
       ],
       save: () => widget.state.save(
         () => widget.state.store.write('important_documents', {

@@ -60,6 +60,7 @@ class FormFieldText extends StatelessWidget {
     this.required = false,
     this.keyboard,
     this.validator,
+    this.minLines,
     this.maxLines = 1,
     this.onChanged,
   });
@@ -68,6 +69,7 @@ class FormFieldText extends StatelessWidget {
   final bool required;
   final TextInputType? keyboard;
   final String? Function(String)? validator;
+  final int? minLines;
   final int maxLines;
   final void Function(String)? onChanged;
 
@@ -77,8 +79,12 @@ class FormFieldText extends StatelessWidget {
     child: TextFormField(
       controller: controller,
       keyboardType: keyboard,
+      minLines: minLines,
       maxLines: maxLines,
-      decoration: InputDecoration(labelText: label),
+      decoration: InputDecoration(
+        labelText: label,
+        alignLabelWithHint: maxLines > 1,
+      ),
       onChanged: onChanged,
       validator: (input) {
         final value = input?.trim() ?? '';
