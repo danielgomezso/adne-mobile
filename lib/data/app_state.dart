@@ -170,8 +170,9 @@ class AppState extends ChangeNotifier {
     required bool interactive,
     bool overwrite = false,
   }) async {
-    if (_syncing)
+    if (_syncing) {
       throw const FormatException('Hay un respaldo de Drive en curso.');
+    }
     _syncing = true;
     final revision = _revision;
     final session = _driveSession;
@@ -198,8 +199,9 @@ class AppState extends ChangeNotifier {
 
   Future<void> connect() async {
     await run(() async {
-      if (_syncing)
+      if (_syncing) {
         throw const FormatException('Hay un respaldo de Drive en curso.');
+      }
       try {
         final account = await drive.connect();
         final cloud = await drive.download();
@@ -267,8 +269,9 @@ class AppState extends ChangeNotifier {
 
   Future<void> restoreDrive() async {
     await run(() async {
-      if (_syncing)
+      if (_syncing) {
         throw const FormatException('Hay un respaldo de Drive en curso.');
+      }
       if (drive.account == null) {
         throw const FormatException('Vuelve a conectar tu cuenta de Google.');
       }
@@ -278,15 +281,15 @@ class AppState extends ChangeNotifier {
           'No se encontró un respaldo en Google Drive.',
         );
       }
-      final email = setting('drive_email');
-      await store.restore(cloud.body);
-      await store.setSetting('drive_email', email);
-      await store.setSetting(
-        'drive_last',
-        cloud.modified?.toIso8601String() ?? '',
+      await store.restore(
+        cloud.body,
+        deviceSettings: {
+          'drive_email': setting('drive_email'),
+          'drive_last': cloud.modified?.toIso8601String() ?? '',
+          'drive_conflict': '0',
+          'drive_pending': '0',
+        },
       );
-      await store.setSetting('drive_conflict', '0');
-      await store.setSetting('drive_pending', '0');
       await refreshReminders();
       show('Respaldo restaurado.');
     }, changed: false);
@@ -305,15 +308,18 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> importFile(String json) async {
-    if (_syncing)
+    if (_syncing) {
       throw const FormatException('Hay un respaldo de Drive en curso.');
-    final email = setting('drive_email');
-    final last = setting('drive_last');
-    await store.restore(json);
-    await store.setSetting('drive_email', email);
-    await store.setSetting('drive_last', last);
-    await store.setSetting('drive_conflict', linked ? '1' : '0');
-    await store.setSetting('drive_pending', '0');
+    }
+    await store.restore(
+      json,
+      deviceSettings: {
+        'drive_email': setting('drive_email'),
+        'drive_last': setting('drive_last'),
+        'drive_conflict': linked ? '1' : '0',
+        'drive_pending': '0',
+      },
+    );
     await refreshReminders();
     show('Respaldo importado.');
   }
