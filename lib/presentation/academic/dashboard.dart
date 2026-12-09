@@ -29,27 +29,10 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
-  final agendaKey = GlobalKey();
   DateTime selected = DateUtils.dateOnly(DateTime.now());
   DateTime month = DateUtils.dateOnly(DateTime.now());
   int? cycleId;
   AppState get state => widget.state;
-
-  void _showDay(DateTime date) {
-    setState(() {
-      selected = date;
-      month = date;
-    });
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final agenda = agendaKey.currentContext;
-      if (agenda != null) {
-        Scrollable.ensureVisible(
-          agenda,
-          duration: const Duration(milliseconds: 220),
-        );
-      }
-    });
-  }
 
   Future<void> _editTask([RowData? task]) async {
     final title = TextEditingController(text: task?['title'] as String?);
@@ -81,7 +64,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
         }, id: task?.id),
       ),
     );
-    if (saved == true && mounted) _showDay(date);
+    if (saved == true && mounted) {
+      setState(() {
+        selected = date;
+        month = date;
+      });
+    }
   }
 
   Future<void> _deleteTask(RowData task) async {
@@ -183,7 +171,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final start = cycle?.date('start_date');
     final end = cycle?.date('end_date');
     return ScreenList(
-      keepSectionsMounted: true,
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(4, 8, 4, 18),
@@ -322,7 +309,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               holidays: costaRicanHolidays(month.year),
               eventDays: evaluationsByDate.keys.toSet(),
               taskDays: tasksByDate.keys.toSet(),
-              select: _showDay,
+              select: (date) => setState(() => selected = date),
             ),
             const SizedBox(height: 12),
             Align(
@@ -351,7 +338,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ],
         ),
         Section(
-          key: agendaKey,
           title: DateFormat.yMMMMEEEEd().format(selected),
           children: [
             for (final holiday in selectedHolidays)

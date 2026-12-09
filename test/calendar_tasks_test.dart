@@ -105,7 +105,11 @@ void main() {
     final day = find.text('15');
     await tester.ensureVisible(day);
     await tester.pumpAndSettle();
+    final dayPosition = tester.getTopLeft(day);
     await tester.tap(day);
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(day), dayPosition);
+    await tester.scrollUntilVisible(find.text('Quiz'), 100);
     await tester.pumpAndSettle();
     expect(find.text('Quiz'), findsOneWidget);
     expect(find.text('Math'), findsOneWidget);
@@ -114,7 +118,7 @@ void main() {
     expect(find.textContaining('Reminder time:'), findsOneWidget);
     expect(find.text('Bring a calculator.\nShow your work.'), findsOneWidget);
 
-    await tester.ensureVisible(menu);
+    await tester.scrollUntilVisible(menu, -100);
     await tester.pumpAndSettle();
     await tester.tap(menu);
     await tester.pumpAndSettle();
@@ -135,8 +139,10 @@ void main() {
       store.data[LocalStore.nonAcademicTasks]!.single['task_date'],
       dayKey(date),
     );
-    expect(find.text('Line one\nLine two'), findsOneWidget);
-    await tester.ensureVisible(day);
+    final description = find.text('Line one\nLine two');
+    await tester.scrollUntilVisible(description, 100);
+    expect(description, findsOneWidget);
+    await tester.scrollUntilVisible(day, -100);
     await tester.pumpAndSettle();
     expect(
       find.bySemanticsLabel(
@@ -146,7 +152,7 @@ void main() {
     );
 
     final edit = find.byTooltip('Edit task');
-    await tester.ensureVisible(edit);
+    await tester.scrollUntilVisible(edit, 100);
     await tester.pumpAndSettle();
     await tester.tap(edit);
     await tester.pumpAndSettle();
@@ -165,11 +171,13 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(save);
     await tester.pumpAndSettle();
-    expect(find.text('Updated task'), findsOneWidget);
     expect(
       store.data[LocalStore.nonAcademicTasks]!.single['task_date'],
       dayKey(DateTime(now.year, now.month, 16)),
     );
+    await tester.scrollUntilVisible(day, -100);
+    await tester.scrollUntilVisible(find.text('Updated task'), 100);
+    expect(find.text('Updated task'), findsOneWidget);
 
     final delete = find.byTooltip('Delete task');
     await tester.ensureVisible(delete);

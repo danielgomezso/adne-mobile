@@ -6,13 +6,8 @@ import '../core/brand.dart';
 import '../core/formatting.dart';
 
 class ScreenList extends StatelessWidget {
-  const ScreenList({
-    super.key,
-    required this.children,
-    this.keepSectionsMounted = false,
-  });
+  const ScreenList({super.key, required this.children});
   final List<Widget> children;
-  final bool keepSectionsMounted;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -23,7 +18,7 @@ class ScreenList extends StatelessWidget {
         constraints.maxWidth > 720 ? (constraints.maxWidth - 688) / 2 : 16,
         32,
       ),
-      children: keepSectionsMounted ? [Column(children: children)] : children,
+      children: children,
     ),
   );
 }
