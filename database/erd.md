@@ -1,19 +1,87 @@
 # ADNE SQLite data model
 
-![ADNE SQLite entity–relationship diagram](erd.svg)
+The [SVG](erd.svg) and [PNG](erd.png) diagrams show the nine tables defined in [schema.sql](schema.sql). SQLite enables foreign-key enforcement at connection time.
 
-The app executes [schema.sql](schema.sql) when it creates the database. The SQL file defines keys, checks and indexes. Each connection enables foreign keys.
+```mermaid
+erDiagram
+  careers ||--o{ courses : owns
+  academic_cycles ||--o{ courses : contains
+  courses ||--o{ rubrics : defines
+  rubrics ||--o{ evaluations : groups
+  courses o|--o{ schedule_blocks : links
+  student_profile {
+    INTEGER id PK
+    TEXT full_name
+    TEXT student_number
+    TEXT email
+    REAL passing_grade
+  }
+  careers {
+    INTEGER id PK
+    TEXT name
+    TEXT institution
+    TEXT notes
+    TEXT plan_url
+  }
+  academic_cycles {
+    INTEGER id PK
+    TEXT name
+    TEXT start_date
+    TEXT end_date
+    INTEGER archived
+  }
+  courses {
+    INTEGER id PK
+    TEXT name
+    TEXT code
+    INTEGER career_id FK
+    INTEGER cycle_id FK
+    REAL passing_grade
+  }
+  rubrics {
+    INTEGER id PK
+    INTEGER course_id FK
+    TEXT name
+    REAL weight
+    INTEGER expected_count
+  }
+  evaluations {
+    INTEGER id PK
+    INTEGER rubric_id FK
+    TEXT name
+    TEXT date
+    REAL total_points
+    REAL earned_points
+    INTEGER reminder
+  }
+  schedule_blocks {
+    INTEGER id PK
+    INTEGER course_id FK
+    TEXT name
+    TEXT code
+    TEXT room
+    INTEGER weekday
+    INTEGER start_minute
+    INTEGER end_minute
+    INTEGER color
+    TEXT group_key
+  }
+  important_documents {
+    INTEGER id PK
+    TEXT title
+    TEXT type
+    TEXT content
+  }
+  settings {
+    TEXT key PK
+    TEXT value
+  }
+```
 
-| Relationship | Cardinality | Delete behavior |
-| --- | --- | --- |
-| Career → Course | 1 to 0..n | Restrict while courses reference the career |
-| Academic cycle → Course | 1 to 0..n | Restrict while courses reference the cycle |
-| Course → Rubric | 1 to 0..n | Cascade |
-| Rubric → Evaluation | 1 to 0..n | Cascade |
-| Course → Schedule block | 0..1 to 0..n | Clear the optional link and retain the block label |
-
-`student_profile` stores at most one row. It doubles as the durable onboarding marker. `settings` stores preferences, the daily phrase, the runner high score and local Drive metadata. Drive metadata belongs to the device and is excluded from portable backups.
-
-`schedule_blocks` stores one row per weekday. A shared `group_key` groups the rows belonging to the same editable block. The repository validates intersection using `existing.start_minute < new.end_minute AND existing.end_minute > new.start_minute` and replaces all rows in a group in one transaction.
-
-Backup version 1 wraps the portable table rows in JSON. Restore replaces them inside a transaction, revalidates grading limits and schedule overlaps, and rolls back on error.
+| Rule | Storage behavior |
+| --- | --- |
+| Student identifier | Migration v2 keeps the previous student ID if populated and otherwise copies the previous national ID into `student_number`. |
+| Course relationships | A course requires both a degree and a term. Categories and evaluations cascade on parent deletion. Optional course links on schedule blocks become null. |
+| Grades and archiving | A null `earned_points` is pending, while zero is a recorded grade. Archiving validates grades, category weights and expected counts in the same transaction as the update. Archived courses, categories and evaluations are read-only. |
+| Important documents | Standalone records store a required title, one of five type codes, and text content. Users can find them by title, displayed type or content. |
+| Preferences and JSON | `settings` holds language, manual theme, scheduled interval, sound and the runner’s best score. Version 2 backups contain all nine tables. Version 1 imports supply an empty documents table and migrate the student identifier. Import validates the dataset transactionally. |

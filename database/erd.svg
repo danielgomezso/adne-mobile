@@ -1,68 +1,100 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="900" height="805" viewBox="0 0 900 805" role="img" aria-label="ADNE SQLite entity relationships">
-<rect width="100%" height="100%" fill="#F4FAFB"/>
-<g font-family="Rubik,Arial,sans-serif" fill="#033E44">
-<polyline fill="none" stroke="#033E44" stroke-width="2" points="155,190 155,217 240,217 240,255"/>
-<text x="141" y="210" font-size="12">1</text>
-<text x="247" y="246" font-size="12">0..n</text>
-<polyline fill="none" stroke="#033E44" stroke-width="2" points="450,190 450,221 373,221 373,255"/>
-<text x="456" y="210" font-size="12">1</text>
-<text x="380" y="246" font-size="12">0..n</text>
-<polyline fill="none" stroke="#033E44" stroke-width="2" points="440,320 620,320"/>
-<text x="451" y="309" font-size="12">0..1</text>
-<text x="580" y="309" font-size="12">0..n</text>
-<polyline fill="none" stroke="#033E44" stroke-width="2" points="315,387 315,450"/>
-<text x="323" y="403" font-size="12">1</text>
-<text x="323" y="438" font-size="12">0..n</text>
-<polyline fill="none" stroke="#033E44" stroke-width="2" points="315,582 315,645"/>
-<text x="323" y="598" font-size="12">1</text>
-<text x="323" y="633" font-size="12">0..n</text>
-<rect x="30" y="58" width="250" height="132" rx="12" fill="white" stroke="#09B5C8"/>
-<path d="M31 92 H279" stroke="#09B5C8"/>
-<text x="41" y="81" font-size="16" font-weight="bold">careers</text>
-<text x="41" y="114" font-size="13">PK id</text>
-<text x="41" y="133" font-size="13">name · institution</text>
-<text x="41" y="152" font-size="13">notes · plan_url</text>
-<rect x="325" y="58" width="250" height="132" rx="12" fill="white" stroke="#09B5C8"/>
-<path d="M326 92 H574" stroke="#09B5C8"/>
-<text x="336" y="81" font-size="16" font-weight="bold">academic_cycles</text>
-<text x="336" y="114" font-size="13">PK id</text>
-<text x="336" y="133" font-size="13">name · archived</text>
-<text x="336" y="152" font-size="13">start_date · end_date</text>
-<rect x="620" y="58" width="250" height="132" rx="12" fill="white" stroke="#09B5C8"/>
-<path d="M621 92 H869" stroke="#09B5C8"/>
-<text x="631" y="81" font-size="16" font-weight="bold">student_profile</text>
-<text x="631" y="114" font-size="13">PK id (singleton)</text>
-<text x="631" y="133" font-size="13">full_name · email</text>
-<text x="631" y="152" font-size="13">student_number · identity_number</text>
-<text x="631" y="171" font-size="13">passing_grade</text>
-<rect x="190" y="255" width="250" height="132" rx="12" fill="white" stroke="#09B5C8"/>
-<path d="M191 289 H439" stroke="#09B5C8"/>
-<text x="201" y="278" font-size="16" font-weight="bold">courses</text>
-<text x="201" y="311" font-size="13">PK id</text>
-<text x="201" y="330" font-size="13">FK career_id · cycle_id</text>
-<text x="201" y="349" font-size="13">name · code · passing_grade</text>
-<rect x="620" y="255" width="250" height="132" rx="12" fill="white" stroke="#09B5C8"/>
-<path d="M621 289 H869" stroke="#09B5C8"/>
-<text x="631" y="278" font-size="16" font-weight="bold">schedule_blocks</text>
-<text x="631" y="311" font-size="13">PK id · FK course_id?</text>
-<text x="631" y="330" font-size="13">name · code · room · color</text>
-<text x="631" y="349" font-size="13">weekday · group_key</text>
-<text x="631" y="368" font-size="13">start_minute · end_minute</text>
-<rect x="190" y="450" width="250" height="132" rx="12" fill="white" stroke="#09B5C8"/>
-<path d="M191 484 H439" stroke="#09B5C8"/>
-<text x="201" y="473" font-size="16" font-weight="bold">rubrics</text>
-<text x="201" y="506" font-size="13">PK id · FK course_id</text>
-<text x="201" y="525" font-size="13">name · weight</text>
-<text x="201" y="544" font-size="13">expected_count?</text>
-<rect x="620" y="450" width="250" height="132" rx="12" fill="white" stroke="#09B5C8"/>
-<path d="M621 484 H869" stroke="#09B5C8"/>
-<text x="631" y="473" font-size="16" font-weight="bold">settings</text>
-<text x="631" y="506" font-size="13">PK key</text>
-<text x="631" y="525" font-size="13">value</text>
-<rect x="190" y="645" width="250" height="132" rx="12" fill="white" stroke="#09B5C8"/>
-<path d="M191 679 H439" stroke="#09B5C8"/>
-<text x="201" y="668" font-size="16" font-weight="bold">evaluations</text>
-<text x="201" y="701" font-size="13">PK id · FK rubric_id</text>
-<text x="201" y="720" font-size="13">name · date · reminder</text>
-<text x="201" y="739" font-size="13">total_points · earned_points?</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="772" viewBox="0 0 960 772" role="img" aria-labelledby="title describe">
+<title id="title">ADNE SQLite v2</title><desc id="describe">Nine SQLite tables and five foreign key relationships. The student profile, important documents and settings are standalone tables.</desc>
+<rect width="960" height="772" fill="white"/>
+<rect x="42" y="35" width="6" height="42" rx="3" fill="#09B5C8"/>
+<text x="60" y="55" font-size="24" font-weight="700" fill="#033E44">ADNE / SQLite v2</text>
+<text x="60" y="75" font-size="12" fill="#033E44">Entity relationship diagram</text>
+<g font-family="Rubik, sans-serif">
+<polyline points="126,240 126,308" fill="none" stroke="#033E44" stroke-width="2"/>
+<text x="132" y="254" font-size="10" fill="#033E44">1</text>
+<text x="132" y="301" font-size="10" fill="#033E44">0..*</text>
+<polyline points="460,240 460,268 210,268 210,308" fill="none" stroke="#033E44" stroke-width="2"/>
+<text x="466" y="254" font-size="10" fill="#033E44">1</text>
+<text x="216" y="301" font-size="10" fill="#033E44">0..*</text>
+<polyline points="298,370 362,370" fill="none" stroke="#033E44" stroke-width="2"/>
+<text x="305" y="364" font-size="10" fill="#033E44">1</text>
+<text x="332" y="364" font-size="10" fill="#033E44">0..*</text>
+<polyline points="618,370 662,370" fill="none" stroke="#033E44" stroke-width="2"/>
+<text x="625" y="364" font-size="10" fill="#033E44">1</text>
+<text x="632" y="364" font-size="10" fill="#033E44">0..*</text>
+<polyline points="145,445 145,505" fill="none" stroke="#033E44" stroke-width="2"/>
+<text x="151" y="459" font-size="10" fill="#033E44">0..1</text>
+<text x="151" y="498" font-size="10" fill="#033E44">0..*</text>
+<rect x="42" y="104" width="256" height="133" rx="12" fill="#F4FAFB" stroke="#E1F3F5"/>
+<rect x="42" y="104" width="256" height="33" rx="10" fill="#033E44"/>
+<text x="54" y="126" font-size="15" font-weight="700" fill="white">careers</text>
+<text x="54" y="151" font-size="13" fill="#033E44">id   INTEGER · PK</text>
+<text x="54" y="169" font-size="13" fill="#033E44">name   TEXT</text>
+<text x="54" y="187" font-size="13" fill="#033E44">institution   TEXT</text>
+<text x="54" y="205" font-size="13" fill="#033E44">notes   TEXT</text>
+<text x="54" y="223" font-size="13" fill="#033E44">plan_url   TEXT</text>
+<rect x="362" y="104" width="256" height="133" rx="12" fill="#F4FAFB" stroke="#E1F3F5"/>
+<rect x="362" y="104" width="256" height="33" rx="10" fill="#033E44"/>
+<text x="374" y="126" font-size="15" font-weight="700" fill="white">academic_cycles</text>
+<text x="374" y="151" font-size="13" fill="#033E44">id   INTEGER · PK</text>
+<text x="374" y="169" font-size="13" fill="#033E44">name   TEXT</text>
+<text x="374" y="187" font-size="13" fill="#033E44">start_date   TEXT</text>
+<text x="374" y="205" font-size="13" fill="#033E44">end_date   TEXT</text>
+<text x="374" y="223" font-size="13" fill="#033E44">archived   INTEGER</text>
+<rect x="662" y="104" width="256" height="133" rx="12" fill="#F4FAFB" stroke="#E1F3F5"/>
+<rect x="662" y="104" width="256" height="33" rx="10" fill="#033E44"/>
+<text x="674" y="126" font-size="15" font-weight="700" fill="white">student_profile</text>
+<text x="674" y="151" font-size="13" fill="#033E44">id   INTEGER · PK</text>
+<text x="674" y="169" font-size="13" fill="#033E44">full_name   TEXT</text>
+<text x="674" y="187" font-size="13" fill="#033E44">student_number   TEXT</text>
+<text x="674" y="205" font-size="13" fill="#033E44">email   TEXT</text>
+<text x="674" y="223" font-size="13" fill="#033E44">passing_grade   REAL</text>
+<rect x="42" y="308" width="256" height="151" rx="12" fill="#F4FAFB" stroke="#E1F3F5"/>
+<rect x="42" y="308" width="256" height="33" rx="10" fill="#033E44"/>
+<text x="54" y="330" font-size="15" font-weight="700" fill="white">courses</text>
+<text x="54" y="355" font-size="13" fill="#033E44">id   INTEGER · PK</text>
+<text x="54" y="373" font-size="13" fill="#033E44">name   TEXT</text>
+<text x="54" y="391" font-size="13" fill="#033E44">code   TEXT</text>
+<text x="54" y="409" font-size="13" fill="#033E44">career_id   INTEGER · FK</text>
+<text x="54" y="427" font-size="13" fill="#033E44">cycle_id   INTEGER · FK</text>
+<text x="54" y="445" font-size="13" fill="#033E44">passing_grade   REAL</text>
+<rect x="362" y="308" width="256" height="133" rx="12" fill="#F4FAFB" stroke="#E1F3F5"/>
+<rect x="362" y="308" width="256" height="33" rx="10" fill="#033E44"/>
+<text x="374" y="330" font-size="15" font-weight="700" fill="white">rubrics</text>
+<text x="374" y="355" font-size="13" fill="#033E44">id   INTEGER · PK</text>
+<text x="374" y="373" font-size="13" fill="#033E44">course_id   INTEGER · FK</text>
+<text x="374" y="391" font-size="13" fill="#033E44">name   TEXT</text>
+<text x="374" y="409" font-size="13" fill="#033E44">weight   REAL</text>
+<text x="374" y="427" font-size="13" fill="#033E44">expected_count   INTEGER</text>
+<rect x="662" y="308" width="256" height="169" rx="12" fill="#F4FAFB" stroke="#E1F3F5"/>
+<rect x="662" y="308" width="256" height="33" rx="10" fill="#033E44"/>
+<text x="674" y="330" font-size="15" font-weight="700" fill="white">evaluations</text>
+<text x="674" y="355" font-size="13" fill="#033E44">id   INTEGER · PK</text>
+<text x="674" y="373" font-size="13" fill="#033E44">rubric_id   INTEGER · FK</text>
+<text x="674" y="391" font-size="13" fill="#033E44">name   TEXT</text>
+<text x="674" y="409" font-size="13" fill="#033E44">date   TEXT</text>
+<text x="674" y="427" font-size="13" fill="#033E44">total_points   REAL</text>
+<text x="674" y="445" font-size="13" fill="#033E44">earned_points   REAL</text>
+<text x="674" y="463" font-size="13" fill="#033E44">reminder   INTEGER</text>
+<rect x="42" y="505" width="256" height="223" rx="12" fill="#F4FAFB" stroke="#E1F3F5"/>
+<rect x="42" y="505" width="256" height="33" rx="10" fill="#033E44"/>
+<text x="54" y="527" font-size="15" font-weight="700" fill="white">schedule_blocks</text>
+<text x="54" y="552" font-size="13" fill="#033E44">id   INTEGER · PK</text>
+<text x="54" y="570" font-size="13" fill="#033E44">course_id   INTEGER · FK</text>
+<text x="54" y="588" font-size="13" fill="#033E44">name   TEXT</text>
+<text x="54" y="606" font-size="13" fill="#033E44">code   TEXT</text>
+<text x="54" y="624" font-size="13" fill="#033E44">room   TEXT</text>
+<text x="54" y="642" font-size="13" fill="#033E44">weekday   INTEGER</text>
+<text x="54" y="660" font-size="13" fill="#033E44">start_minute   INTEGER</text>
+<text x="54" y="678" font-size="13" fill="#033E44">end_minute   INTEGER</text>
+<text x="54" y="696" font-size="13" fill="#033E44">color   INTEGER</text>
+<text x="54" y="714" font-size="13" fill="#033E44">group_key   TEXT</text>
+<rect x="362" y="505" width="256" height="115" rx="12" fill="#F4FAFB" stroke="#E1F3F5"/>
+<rect x="362" y="505" width="256" height="33" rx="10" fill="#033E44"/>
+<text x="374" y="527" font-size="15" font-weight="700" fill="white">important_documents</text>
+<text x="374" y="552" font-size="13" fill="#033E44">id   INTEGER · PK</text>
+<text x="374" y="570" font-size="13" fill="#033E44">title   TEXT</text>
+<text x="374" y="588" font-size="13" fill="#033E44">type   TEXT</text>
+<text x="374" y="606" font-size="13" fill="#033E44">content   TEXT</text>
+<rect x="662" y="505" width="256" height="79" rx="12" fill="#F4FAFB" stroke="#E1F3F5"/>
+<rect x="662" y="505" width="256" height="33" rx="10" fill="#033E44"/>
+<text x="674" y="527" font-size="15" font-weight="700" fill="white">settings</text>
+<text x="674" y="552" font-size="13" fill="#033E44">key   TEXT · PK</text>
+<text x="674" y="570" font-size="13" fill="#033E44">value   TEXT</text>
+<text x="42" y="745" font-size="12" fill="#033E44">PK = primary key    ·    FK = foreign key    ·    0..* = zero or more records</text>
 </g></svg>
