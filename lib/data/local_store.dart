@@ -236,7 +236,10 @@ class LocalStore {
     return jsonEncode({'format': 'adne-backup', 'version': 1, 'tables': data});
   }
 
-  Future<void> restore(String json) async {
+  Future<void> restore(
+    String json, {
+    Map<String, String> deviceSettings = const {},
+  }) async {
     final payload = jsonDecode(json);
     if (payload is! Map<String, dynamic> ||
         payload['format'] != 'adne-backup' ||
@@ -248,6 +251,9 @@ class LocalStore {
     await database.transaction((transaction) async {
       await _clear(transaction);
       for (final table in tables) {
+        final columns = (await transaction.rawQuery(
+          'PRAGMA table_info($table)',
+        )).map((column) => column.string('name')).toSet();
         final rows = contents[table];
         if (rows is! List<dynamic>) {
           throw const FormatException('El respaldo está incompleto.');
@@ -258,8 +264,22 @@ class LocalStore {
               'El respaldo contiene datos inválidos.',
             );
           }
+          if (!row.keys.every(columns.contains)) {
+            throw const FormatException(
+              'El respaldo contiene campos desconocidos.',
+            );
+          }
+          final key = row['key'];
+          if (table == 'settings' && key is String && key.startsWith('drive_'))
+            continue;
           await transaction.insert(table, Map<String, Object?>.from(row));
         }
+      }
+      for (final entry in deviceSettings.entries) {
+        await transaction.insert('settings', {
+          'key': entry.key,
+          'value': entry.value,
+        });
       }
       final invalidWeights = await transaction.rawQuery(
         'SELECT course_id FROM rubrics GROUP BY course_id HAVING SUM(ROUND(weight * 100)) > 10000',
