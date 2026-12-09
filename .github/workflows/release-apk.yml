@@ -72,7 +72,7 @@ jobs:
           verify_apk() {
             local certificates fingerprint package package_line
             certificates=$("$apksigner" verify --print-certs "$1") || return 1
-            fingerprint=$(awk '/^Signer #1 certificate SHA-256 digest:/ {print tolower($NF)}' <<< "$certificates")
+            fingerprint=$(awk '/ certificate SHA-256 digest:/ {print tolower($NF)}' <<< "$certificates" | sort -u)
             if [[ "$fingerprint" != "$RELEASE_CERTIFICATE_SHA256" ]]; then
               echo "::error::Unexpected APK signing certificate: $fingerprint"
               return 1
