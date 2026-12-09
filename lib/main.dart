@@ -173,7 +173,11 @@ class _SessionState extends State<_Session> {
     Localizations.localeOf(context);
     if (state.profile == null) return WelcomeScreen(state);
     final pages = [
-      DashboardScreen(state, onStudies: () => setState(() => selected = 2)),
+      DashboardScreen(
+        state,
+        onStudies: () => setState(() => selected = 2),
+        onCourses: () => setState(() => selected = 1),
+      ),
       CoursesScreen(state),
       StudiesScreen(state),
       ScheduleScreen(state),

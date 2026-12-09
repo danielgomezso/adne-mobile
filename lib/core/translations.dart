@@ -1,4 +1,55 @@
 const translations = <String, Map<String, String>>{
+  "Calendar": {'es': "Calendario", 'zh': "日历", 'pt': "Calendário"},
+  "Add calendar entry": {
+    'es': "Agregar al calendario",
+    'zh': "添加日历事项",
+    'pt': "Adicionar ao calendário",
+  },
+  "Academic": {'es': "Académico", 'zh': "学业事项", 'pt': "Acadêmico"},
+  "Non-academic": {'es': "No académico", 'zh': "个人事项", 'pt': "Não acadêmico"},
+  "Add non-academic task": {
+    'es': "Agregar tarea no académica",
+    'zh': "添加个人任务",
+    'pt': "Adicionar tarefa não acadêmica",
+  },
+  "Edit task": {'es': "Editar tarea", 'zh': "编辑任务", 'pt': "Editar tarefa"},
+  "Delete task": {'es': "Eliminar tarea", 'zh': "删除任务", 'pt': "Excluir tarefa"},
+  "Delete the task “{0}”?": {
+    'es': "¿Eliminar la tarea «{0}»?",
+    'zh': "要删除任务“{0}”吗？",
+    'pt': "Excluir a tarefa “{0}”?",
+  },
+  "Description (optional)": {
+    'es': "Descripción (opcional)",
+    'zh': "描述（选填）",
+    'pt': "Descrição (opcional)",
+  },
+  "Nothing scheduled for this day.": {
+    'es': "No hay actividades programadas para este día.",
+    'zh': "当天没有安排。",
+    'pt': "Não há atividades programadas para este dia.",
+  },
+  "Non-academic task": {
+    'es': "Tarea no académica",
+    'zh': "个人任务",
+    'pt': "Tarefa não acadêmica",
+  },
+  "Non-academic tasks": {
+    'es': "Tareas no académicas",
+    'zh': "个人任务",
+    'pt': "Tarefas não acadêmicas",
+  },
+  "Weight in course: {0}%": {
+    'es': "Peso en el curso: {0}%",
+    'zh': "占课程总成绩的 {0}%",
+    'pt': "Peso na disciplina: {0}%",
+  },
+  "Grade: {0}%": {'es': "Nota: {0}%", 'zh': "成绩：{0}%", 'pt': "Nota: {0}%"},
+  "Reminder disabled": {
+    'es': "Recordatorio desactivado",
+    'zh': "提醒已关闭",
+    'pt': "Lembrete desativado",
+  },
   "ADNE academic reminders": {
     'es': "Recordatorios académicos de ADNE",
     'zh': "ADNE 学业提醒",

@@ -6,8 +6,13 @@ import '../core/brand.dart';
 import '../core/formatting.dart';
 
 class ScreenList extends StatelessWidget {
-  const ScreenList({super.key, required this.children});
+  const ScreenList({
+    super.key,
+    required this.children,
+    this.keepSectionsMounted = false,
+  });
   final List<Widget> children;
+  final bool keepSectionsMounted;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -18,7 +23,7 @@ class ScreenList extends StatelessWidget {
         constraints.maxWidth > 720 ? (constraints.maxWidth - 688) / 2 : 16,
         32,
       ),
-      children: children,
+      children: keepSectionsMounted ? [Column(children: children)] : children,
     ),
   );
 }
@@ -28,10 +33,12 @@ class Section extends StatelessWidget {
     super.key,
     required this.title,
     this.subtitle,
+    this.trailing,
     required this.children,
   });
   final String title;
   final String? subtitle;
+  final Widget? trailing;
   final List<Widget> children;
 
   @override
@@ -42,7 +49,20 @@ class Section extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(title, style: Theme.of(context).textTheme.titleLarge),
+          if (trailing case final action?)
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    title,
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                ),
+                action,
+              ],
+            )
+          else
+            Text(title, style: Theme.of(context).textTheme.titleLarge),
           if (subtitle != null) ...[const SizedBox(height: 4), Text(subtitle!)],
           const SizedBox(height: 12),
           ...children,

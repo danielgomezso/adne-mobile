@@ -7,25 +7,95 @@ import '../../core/localization.dart';
 import '../../data/app_state.dart';
 import '../../data/local_store.dart';
 import '../../domain/costa_rican_holidays.dart';
+import '../../domain/grading.dart';
 import '../common.dart';
 import '../reports.dart';
 import 'courses.dart';
 import 'focus_timer.dart';
 
 class DashboardScreen extends StatefulWidget {
-  const DashboardScreen(this.state, {super.key, required this.onStudies});
+  const DashboardScreen(
+    this.state, {
+    super.key,
+    required this.onStudies,
+    required this.onCourses,
+  });
   final AppState state;
   final VoidCallback onStudies;
+  final VoidCallback onCourses;
 
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
+  final agendaKey = GlobalKey();
   DateTime selected = DateUtils.dateOnly(DateTime.now());
   DateTime month = DateUtils.dateOnly(DateTime.now());
   int? cycleId;
   AppState get state => widget.state;
+
+  void _showDay(DateTime date) {
+    setState(() {
+      selected = date;
+      month = date;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final agenda = agendaKey.currentContext;
+      if (agenda != null) {
+        Scrollable.ensureVisible(
+          agenda,
+          duration: const Duration(milliseconds: 220),
+        );
+      }
+    });
+  }
+
+  Future<void> _editTask([RowData? task]) async {
+    final title = TextEditingController(text: task?['title'] as String?);
+    final description = TextEditingController(
+      text: task?['description'] as String?,
+    );
+    var date = task?.date('task_date') ?? selected;
+    final saved = await editForm(
+      context,
+      title: task == null ? tr('Add non-academic task') : tr('Edit task'),
+      controllers: [title, description],
+      fields: (update) => [
+        DateControl(tr('Date'), date, (value) => update(() => date = value)),
+        FormFieldText(title, tr('Title'), required: true),
+        FormFieldText(
+          description,
+          tr('Description (optional)'),
+          minLines: 3,
+          maxLines: 6,
+        ),
+      ],
+      save: () => state.save(
+        () => state.store.write(LocalStore.nonAcademicTasks, {
+          'title': title.text.trim(),
+          'description': description.text.trim().isEmpty
+              ? null
+              : description.text,
+          'task_date': dayKey(date),
+        }, id: task?.id),
+      ),
+    );
+    if (saved == true && mounted) _showDay(date);
+  }
+
+  Future<void> _deleteTask(RowData task) async {
+    final accepted = await confirm(
+      context,
+      tr('Delete task'),
+      tr('Delete the task “{0}”?', [task.string('title')]),
+      tr('Delete'),
+    );
+    if (!accepted || !mounted) return;
+    await state.run(
+      () => state.store.remove(LocalStore.nonAcademicTasks, task.id),
+    );
+  }
 
   Future<void> _archive(RowData cycle) async {
     if (!await confirm(
@@ -83,24 +153,37 @@ class _DashboardScreenState extends State<DashboardScreen> {
             )
             .firstOrNull ??
         cycles.firstOrNull;
-    final courseByRubric = {
-      for (final course in state.activeCourses)
-        if (cycle == null || course.integer('cycle_id') == cycle.id)
-          for (final rubric in state.rubrics(course.id)) rubric.id: course,
+    final courses = {
+      for (final course in state.rows('courses')) course.id: course,
     };
-    final byDate = <String, List<RowData>>{};
+    final rubrics = {
+      for (final rubric in state.rows('rubrics')) rubric.id: rubric,
+    };
+    final evaluationsByDate = <String, List<RowData>>{};
+    final evaluationCounts = <int, int>{};
     for (final evaluation in state.rows('evaluations')) {
-      if (!courseByRubric.containsKey(evaluation.integer('rubric_id'))) {
-        continue;
-      }
-      byDate.putIfAbsent(evaluation.string('date'), () => []).add(evaluation);
+      evaluationsByDate
+          .putIfAbsent(evaluation.string('date'), () => [])
+          .add(evaluation);
+      evaluationCounts.update(
+        evaluation.integer('rubric_id'),
+        (count) => count + 1,
+        ifAbsent: () => 1,
+      );
     }
-    final selectedEvaluations = byDate[dayKey(selected)] ?? const [];
+    final tasksByDate = <String, List<RowData>>{};
+    for (final task in state.rows(LocalStore.nonAcademicTasks)) {
+      tasksByDate.putIfAbsent(task.string('task_date'), () => []).add(task);
+    }
+    final selectedDay = dayKey(selected);
+    final selectedEvaluations = evaluationsByDate[selectedDay] ?? const [];
+    final selectedTasks = tasksByDate[selectedDay] ?? const [];
     final selectedHolidays =
         costaRicanHolidays(selected.year)[selected] ?? const [];
     final start = cycle?.date('start_date');
     final end = cycle?.date('end_date');
     return ScreenList(
+      keepSectionsMounted: true,
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(4, 8, 4, 18),
@@ -143,7 +226,30 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ],
           ),
         Section(
-          title: tr("Academic calendar"),
+          title: tr('Calendar'),
+          trailing: PopupMenuButton<_CalendarEntry>(
+            tooltip: tr('Add calendar entry'),
+            icon: const Icon(Icons.add),
+            enabled: !state.busy,
+            onSelected: (entry) {
+              switch (entry) {
+                case _CalendarEntry.academic:
+                  widget.onCourses();
+                case _CalendarEntry.nonAcademic:
+                  _editTask();
+              }
+            },
+            itemBuilder: (_) => [
+              PopupMenuItem(
+                value: _CalendarEntry.academic,
+                child: Text(tr('Academic')),
+              ),
+              PopupMenuItem(
+                value: _CalendarEntry.nonAcademic,
+                child: Text(tr('Non-academic')),
+              ),
+            ],
+          ),
           children: [
             if (cycle == null)
               TextButton(
@@ -214,8 +320,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
               start: start,
               end: end,
               holidays: costaRicanHolidays(month.year),
-              eventDays: byDate.keys.toSet(),
-              select: (date) => setState(() => selected = date),
+              eventDays: evaluationsByDate.keys.toSet(),
+              taskDays: tasksByDate.keys.toSet(),
+              select: _showDay,
             ),
             const SizedBox(height: 12),
             Align(
@@ -236,7 +343,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     children: [
                       marker.iconFor(Theme.of(context).colorScheme, 14),
                       const SizedBox(width: 4),
-                      Text(marker.label),
+                      Flexible(child: Text(marker.label)),
                     ],
                   ),
               ],
@@ -244,7 +351,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ],
         ),
         Section(
-          title: readableDate(selected),
+          key: agendaKey,
+          title: DateFormat.yMMMMEEEEd().format(selected),
           children: [
             for (final holiday in selectedHolidays)
               ListTile(
@@ -265,30 +373,60 @@ class _DashboardScreenState extends State<DashboardScreen> {
             if (selectedHolidays.isEmpty &&
                 !DateUtils.isSameDay(start, selected) &&
                 !DateUtils.isSameDay(end, selected) &&
-                selectedEvaluations.isEmpty)
+                selectedEvaluations.isEmpty &&
+                selectedTasks.isEmpty)
               EmptyMessage(
                 Icons.event_available_outlined,
-                tr("No scheduled evaluations."),
+                tr('Nothing scheduled for this day.'),
+              ),
+            if (selectedEvaluations.isNotEmpty)
+              Text(
+                tr('Scheduled evaluations'),
+                style: Theme.of(context).textTheme.titleMedium,
               ),
             for (final evaluation in selectedEvaluations)
+              _evaluationTile(
+                context,
+                evaluation,
+                rubrics,
+                courses,
+                evaluationCounts,
+              ),
+            if (selectedTasks.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  tr('Non-academic tasks'),
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+            for (final task in selectedTasks)
               ListTile(
+                isThreeLine: task['description'] != null,
                 contentPadding: EdgeInsets.zero,
-                leading: Icon(
-                  evaluation.integer('reminder') == 1
-                      ? Icons.notifications_active_outlined
-                      : Icons.event_note,
-                ),
-                title: Text(evaluation.string('name')),
-                subtitle: Text(
-                  courseByRubric[evaluation.integer('rubric_id')]!.string(
-                    'name',
-                  ),
-                ),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => openCourse(
-                  context,
-                  state,
-                  courseByRubric[evaluation.integer('rubric_id')]!.id,
+                title: Text(task.string('title')),
+                subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (task['description'] case final String description)
+                      Text(description),
+                    Wrap(
+                      children: [
+                        IconButton(
+                          tooltip: tr('Edit task'),
+                          onPressed: state.busy ? null : () => _editTask(task),
+                          icon: const Icon(Icons.edit_outlined),
+                        ),
+                        IconButton(
+                          tooltip: tr('Delete task'),
+                          onPressed: state.busy
+                              ? null
+                              : () => _deleteTask(task),
+                          icon: const Icon(Icons.delete_outline),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
           ],
@@ -297,7 +435,69 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ],
     );
   }
+
+  Widget _evaluationTile(
+    BuildContext context,
+    RowData evaluation,
+    Map<int, RowData> rubrics,
+    Map<int, RowData> courses,
+    Map<int, int> evaluationCounts,
+  ) {
+    final rubric = rubrics[evaluation.integer('rubric_id')]!;
+    final course = courses[rubric.integer('course_id')]!;
+    final count =
+        rubric['expected_count'] as int? ?? evaluationCounts[rubric.id]!;
+    final weight = numeric(rubric.number('weight') / count);
+    final earned = (evaluation['earned_points'] as num?)?.toDouble();
+    final notes = evaluation.string('notes');
+    final reminder = evaluation.integer('reminder_minute');
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      title: Text(evaluation.string('name')),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(course.string('name')),
+          Text(tr('Weight in course: {0}%', [weight])),
+          Text(
+            earned == null
+                ? tr('Awaiting grade')
+                : tr('Grade: {0}%', [
+                    numeric(
+                      ScoreScale.percentage.fromPoints(
+                        earned,
+                        evaluation.number('total_points'),
+                      ),
+                    ),
+                  ]),
+          ),
+          Text(
+            evaluation.integer('reminder') == 1
+                ? tr('Reminder time: {0}', [
+                    TimeOfDay(
+                      hour: reminder ~/ 60,
+                      minute: reminder % 60,
+                    ).format(context),
+                  ])
+                : tr('Reminder disabled'),
+          ),
+          if (notes.trim().isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              tr('Notes and instructions'),
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+            Text(notes),
+          ],
+        ],
+      ),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => openCourse(context, state, course.id),
+    );
+  }
 }
+
+enum _CalendarEntry { academic, nonAcademic }
 
 class _Calendar extends StatelessWidget {
   const _Calendar({
@@ -307,6 +507,7 @@ class _Calendar extends StatelessWidget {
     required this.start,
     required this.end,
     required this.eventDays,
+    required this.taskDays,
     required this.holidays,
     required this.select,
   });
@@ -316,6 +517,7 @@ class _Calendar extends StatelessWidget {
   final DateTime? start;
   final DateTime? end;
   final Set<String> eventDays;
+  final Set<String> taskDays;
   final Map<DateTime, List<CostaRicanHoliday>> holidays;
   final ValueChanged<DateTime> select;
 
@@ -364,13 +566,16 @@ class _Calendar extends StatelessWidget {
     final isToday = DateUtils.isSameDay(today, date);
     final isStart = DateUtils.isSameDay(start, date);
     final isEnd = DateUtils.isSameDay(end, date);
-    final hasEvent = eventDays.contains(dayKey(date));
+    final key = dayKey(date);
+    final hasEvent = eventDays.contains(key);
+    final hasTask = taskDays.contains(key);
     final dayHolidays = holidays[date] ?? const [];
     final colors = Theme.of(context).colorScheme;
     final markers = [
       if (isStart || isEnd) _Marker.term,
       if (dayHolidays.isNotEmpty) _Marker.holiday,
       if (hasEvent) _Marker.evaluation,
+      if (hasTask) _Marker.task,
     ];
     return Semantics(
       button: true,
@@ -383,6 +588,7 @@ class _Calendar extends StatelessWidget {
         if (isEnd) tr("Term ends"),
         for (final holiday in dayHolidays) _holidayName(holiday),
         if (hasEvent) tr("Scheduled evaluations"),
+        if (hasTask) tr('Non-academic tasks'),
       ].join(', '),
       child: ExcludeSemantics(
         child: Padding(
@@ -399,8 +605,8 @@ class _Calendar extends StatelessWidget {
             child: InkWell(
               onTap: () => select(date),
               borderRadius: BorderRadius.circular(8),
-              child: SizedBox(
-                height: 40,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 40),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
@@ -413,10 +619,10 @@ class _Calendar extends StatelessWidget {
                             : FontWeight.normal,
                       ),
                     ),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
+                    Wrap(
+                      alignment: WrapAlignment.center,
                       children: [
-                        for (final marker in markers) marker.iconFor(colors, 8),
+                        for (final marker in markers) marker.iconFor(colors, 7),
                       ],
                     ),
                   ],
@@ -434,7 +640,8 @@ enum _Marker {
   today(Icons.radio_button_unchecked, 'Today'),
   term(Icons.square, 'Term start / end'),
   holiday(Icons.flag, 'Costa Rican holiday'),
-  evaluation(Icons.circle, 'Evaluation');
+  evaluation(Icons.circle, 'Evaluation'),
+  task(Icons.diamond_outlined, 'Non-academic task');
 
   const _Marker(this.icon, this.message);
   final IconData icon;
@@ -446,10 +653,10 @@ enum _Marker {
     size: size,
     color: switch (this) {
       today => colors.onSurface,
-      term =>
-        colors.brightness == Brightness.dark ? teal : const Color(0xFF067784),
+      term => colors.brightness == Brightness.dark ? teal : deepTeal,
       holiday => colors.brightness == Brightness.dark ? cyan : deepTeal,
       evaluation => colors.onSurface,
+      task => colors.brightness == Brightness.dark ? cyan : deepTeal,
     },
   );
 }
