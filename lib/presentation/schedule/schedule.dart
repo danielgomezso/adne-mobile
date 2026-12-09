@@ -16,7 +16,9 @@ import '../reports.dart';
 String get _formatNote => tr(
   "This class block schedule format is recommended for the University of Costa Rica (UCR).",
 );
-const _rowHeight = 54.0;
+const _firstHour = 7;
+const _lastHour = 21;
+const _rowHeight = 72.0;
 const _dayWidth = 142.0;
 const _timeWidth = 72.0;
 
@@ -180,29 +182,36 @@ class ScheduleScreen extends StatelessWidget {
   }
 
   Future<void> _options(BuildContext context, RowData block) async {
+    final details = _blockDetails(block);
     final options = await showModalBottomSheet<String>(
       context: context,
+      isScrollControlled: true,
       builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              title: Text(block.string('name')),
-              subtitle: Text(
-                '${minuteLabel(block.integer('start_minute'))} – ${minuteLabel(block.integer('end_minute'))}',
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                title: Text(block.string('name')),
+                subtitle: Text(
+                  [
+                    '${minuteLabel(block.integer('start_minute'))} – ${minuteLabel(block.integer('end_minute'))}',
+                    ...details,
+                  ].join('\n'),
+                ),
               ),
-            ),
-            ListTile(
-              leading: const Icon(Icons.edit_outlined),
-              title: Text(tr("Edit block")),
-              onTap: () => Navigator.pop(context, 'edit'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.delete_outline),
-              title: Text(tr("Delete block")),
-              onTap: () => Navigator.pop(context, 'delete'),
-            ),
-          ],
+              ListTile(
+                leading: const Icon(Icons.edit_outlined),
+                title: Text(tr("Edit block")),
+                onTap: () => Navigator.pop(context, 'edit'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.delete_outline),
+                title: Text(tr("Delete block")),
+                onTap: () => Navigator.pop(context, 'delete'),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -306,7 +315,7 @@ class _TimePicker extends StatelessWidget {
       initialValue: time,
       decoration: InputDecoration(labelText: label),
       items: [
-        for (var hour = 7; hour <= 21; hour++)
+        for (var hour = _firstHour; hour <= _lastHour; hour++)
           DropdownMenuItem(
             value: hour * 60 + (end ? 50 : 0),
             child: Text(minuteLabel(hour * 60 + (end ? 50 : 0))),
@@ -342,6 +351,11 @@ class _ColorSlider extends StatelessWidget {
 
 Color _contrast(Color color) =>
     color.computeLuminance() > 0.179 ? Colors.black : Colors.white;
+
+List<String> _blockDetails(RowData block) => [
+  if (block.string('code').isNotEmpty) tr('Code: {0}', [block.string('code')]),
+  if (block.string('room').isNotEmpty) tr('Room: {0}', [block.string('room')]),
+];
 
 class _ScheduleHeader extends StatelessWidget {
   const _ScheduleHeader(this.profile, this.careers);
@@ -399,13 +413,22 @@ class _ScheduleGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final blocksBySlot = {
+      for (final block in blocks)
+        for (
+          var hour = block.integer('start_minute') ~/ 60;
+          hour <= block.integer('end_minute') ~/ 60;
+          hour++
+        )
+          (block.integer('weekday'), hour): block,
+    };
     final hours = Column(
       children: [
-        _GridCell(tr("Time"), _timeWidth, heading: true),
-        for (var hour = 7; hour <= 21; hour++)
+        _GridCell(_timeWidth, label: tr("Time"), heading: true),
+        for (var hour = _firstHour; hour <= _lastHour; hour++)
           _GridCell(
-            '${minuteLabel(hour * 60)}\n${minuteLabel(hour * 60 + 50)}',
             _timeWidth,
+            label: '${minuteLabel(hour * 60)}\n${minuteLabel(hour * 60 + 50)}',
           ),
       ],
     );
@@ -415,42 +438,21 @@ class _ScheduleGrid extends StatelessWidget {
         for (var day = 1; day <= 6; day++)
           Column(
             children: [
-              _GridCell(weekdays[day - 1], _dayWidth, heading: true),
-              SizedBox(
-                width: _dayWidth,
-                height: 15 * _rowHeight,
-                child: Stack(
-                  children: [
-                    Column(
-                      children: [
-                        for (var i = 0; i < 15; i++)
-                          const _GridCell('', _dayWidth),
-                      ],
-                    ),
-                    for (final block in blocks.where(
-                      (row) => row.integer('weekday') == day,
-                    ))
-                      Positioned(
-                        left: 2,
-                        right: 2,
-                        top:
-                            (block.integer('start_minute') ~/ 60 - 7) *
-                                _rowHeight +
-                            2,
-                        height:
-                            (block.integer('end_minute') ~/ 60 -
-                                    block.integer('start_minute') ~/ 60 +
-                                    1) *
-                                _rowHeight -
-                            4,
-                        child: _BlockTile(
-                          block,
-                          onBlock == null ? null : () => onBlock!(block),
-                        ),
+              _GridCell(_dayWidth, label: weekdays[day - 1], heading: true),
+              for (var hour = _firstHour; hour <= _lastHour; hour++)
+                if (blocksBySlot[(day, hour)] case final block?)
+                  _GridCell(
+                    _dayWidth,
+                    child: Padding(
+                      padding: const EdgeInsets.all(2),
+                      child: _BlockTile(
+                        block,
+                        onBlock == null ? null : () => onBlock!(block),
                       ),
-                  ],
-                ),
-              ),
+                    ),
+                  )
+                else
+                  const _GridCell(_dayWidth),
             ],
           ),
       ],
@@ -474,15 +476,16 @@ class _ScheduleGrid extends StatelessWidget {
 }
 
 class _GridCell extends StatelessWidget {
-  const _GridCell(this.label, this.width, {this.heading = false});
-  final String label;
+  const _GridCell(this.width, {this.label, this.heading = false, this.child});
+  final String? label;
   final double width;
   final bool heading;
+  final Widget? child;
 
   @override
   Widget build(BuildContext context) => Container(
     width: width,
-    height: _rowHeight,
+    height: _rowHeight * (MediaQuery.textScalerOf(context).scale(12) / 12),
     alignment: Alignment.center,
     decoration: BoxDecoration(
       color: heading ? deepTeal : Colors.white,
@@ -491,13 +494,15 @@ class _GridCell extends StatelessWidget {
         right: BorderSide(color: subtleBorder),
       ),
     ),
-    child: Text(
-      label,
-      textAlign: TextAlign.center,
-      style: Theme.of(context).textTheme.labelMedium?.copyWith(
-        color: heading ? Colors.white : deepTeal,
-      ),
-    ),
+    child: child != null
+        ? SizedBox.expand(child: child)
+        : Text(
+            label ?? '',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.labelMedium?.copyWith(
+              color: heading ? Colors.white : deepTeal,
+            ),
+          ),
   );
 }
 
@@ -509,35 +514,50 @@ class _BlockTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = Color(block.integer('color'));
-    final details = [
-      block.string('code'),
-      block.string('room'),
-    ].where((value) => value.isNotEmpty).join(' · ');
-    final label = [
-      block.string('name'),
-      details,
-    ].where((value) => value.isNotEmpty).join('\n');
+    final name = block.string('name');
+    final details = _blockDetails(block);
+    final textTheme = Theme.of(context).textTheme;
+    final foreground = _contrast(color);
     return Tooltip(
-      message: label,
+      message: [name, ...details].join('\n'),
       child: Material(
         color: color,
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(8),
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(6),
+          borderRadius: BorderRadius.circular(8),
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 5),
-            child: Align(
-              alignment: Alignment.topLeft,
-              child: Text(
-                label,
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: _contrast(color),
-                  height: 1.12,
+            padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 6),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Flexible(
+                  flex: 2,
+                  child: Text(
+                    name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.labelMedium?.copyWith(
+                      color: foreground,
+                      fontWeight: FontWeight.w600,
+                      height: 1.12,
+                    ),
+                  ),
                 ),
-              ),
+                for (final detail in details)
+                  Flexible(
+                    child: Text(
+                      detail,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.labelSmall?.copyWith(
+                        color: foreground,
+                        height: 1.12,
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
         ),

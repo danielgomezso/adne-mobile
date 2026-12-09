@@ -210,6 +210,7 @@ const translations = <String, Map<String, String>>{
     'zh': "经典番茄钟",
     'pt': "Pomodoro clássico",
   },
+  "Code: {0}": {'es': "Código: {0}", 'zh': "代码：{0}", 'pt': "Código: {0}"},
   "Code (optional)": {
     'es': "Código (opcional)",
     'zh': "课程代码（选填）",
@@ -786,6 +787,7 @@ const translations = <String, Map<String, String>>{
     'zh': "成绩（选填）",
     'pt': "Resultado (opcional)",
   },
+  "Room: {0}": {'es': "Aula: {0}", 'zh': "教室：{0}", 'pt': "Sala: {0}"},
   "Room (optional)": {
     'es': "Aula (opcional)",
     'zh': "教室（选填）",
