@@ -70,14 +70,20 @@ jobs:
           apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
 
           verify_apk() {
-            local certificates package
+            local certificates fingerprint package package_line
             certificates=$("$apksigner" verify --print-certs "$1") || return 1
-            grep -Fxq "Signer #1 certificate SHA-256 digest: $RELEASE_CERTIFICATE_SHA256" <<< "$certificates" || return 1
+            fingerprint=$(awk '/^Signer #1 certificate SHA-256 digest:/ {print tolower($NF)}' <<< "$certificates")
+            if [[ "$fingerprint" != "$RELEASE_CERTIFICATE_SHA256" ]]; then
+              echo "::error::Unexpected APK signing certificate: $fingerprint"
+              return 1
+            fi
             package=$("${apksigner%/*}/aapt" dump badging "$1") || return 1
-            local package_line
             package_line=$(sed -n '/^package: /p' <<< "$package")
-            [[ "$package_line" == "package: name='com.danielgomezso.adne' "* &&
-              "$package_line" == *" versionName='${RELEASE_TAG#v}' "* ]]
+            if [[ "$package_line" != "package: name='com.danielgomezso.adne' "* ||
+              "$package_line " != *" versionName='${RELEASE_TAG#v}' "* ]]; then
+              echo "::error::APK metadata does not match the release: $package_line"
+              return 1
+            fi
           }
 
           release=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" \
