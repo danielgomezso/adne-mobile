@@ -270,8 +270,11 @@ class LocalStore {
             );
           }
           final key = row['key'];
-          if (table == 'settings' && key is String && key.startsWith('drive_'))
+          if (table == 'settings' &&
+              key is String &&
+              key.startsWith('drive_')) {
             continue;
+          }
           await transaction.insert(table, Map<String, Object?>.from(row));
         }
       }
