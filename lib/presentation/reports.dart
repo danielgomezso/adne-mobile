@@ -1,4 +1,6 @@
+import '../core/localization.dart';
 import 'package:flutter/services.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
@@ -22,11 +24,17 @@ class Reports {
     return pw.Document(
       title: title,
       author: 'ADNE',
-      theme: pw.ThemeData.withFont(base: regular, bold: bold),
+      theme: pw.ThemeData.withFont(
+        base: regular,
+        bold: bold,
+        fontFallback: [
+          pw.Font.ttf(await rootBundle.load('assets/fonts/NotoSansSC.ttf')),
+        ],
+      ),
     );
   }
 
-  static Future<pw.Widget> _header(String title, List<String> lines) async {
+  static Future<pw.Widget> _header(String? title, List<String> lines) async {
     final logo = pw.MemoryImage(
       (await rootBundle.load(logotype)).buffer.asUint8List(),
     );
@@ -41,14 +49,15 @@ class Reports {
             child: pw.Column(
               crossAxisAlignment: pw.CrossAxisAlignment.start,
               children: [
-                pw.Text(
-                  title,
-                  style: pw.TextStyle(
-                    color: _teal,
-                    fontWeight: pw.FontWeight.bold,
-                    fontSize: 20,
+                if (title != null)
+                  pw.Text(
+                    title,
+                    style: pw.TextStyle(
+                      color: _teal,
+                      fontWeight: pw.FontWeight.bold,
+                      fontSize: 20,
+                    ),
                   ),
-                ),
                 for (final line in lines) pw.Text(line),
               ],
             ),
@@ -61,15 +70,22 @@ class Reports {
   static List<String> studentLines(RowData profile) => [
     profile.string('full_name'),
     if (profile.string('student_number').isNotEmpty)
-      'Carné: ${profile.string('student_number')}',
+      tr("Student ID / National ID: {0}", [profile.string('student_number')]),
   ];
 
-  static Future<void> shareCycle(AppState state, RowData cycle) async {
-    final doc = await _document('Reporte semestral');
-    final header = await _header('Reporte semestral', [
+  static Future<void> shareCycle(
+    AppState state,
+    RowData cycle, {
+    bool save = false,
+  }) async {
+    final doc = await _document(tr("Term report"));
+    final header = await _header(tr("Term report"), [
       ...studentLines(state.profile!),
       cycle.string('name'),
-      '${readableDate(cycle.date('start_date'))} a ${readableDate(cycle.date('end_date'))}',
+      tr("{0} to {1}", [
+        readableDate(cycle.date('start_date')),
+        readableDate(cycle.date('end_date')),
+      ]),
     ]);
     final courses = state
         .rows('courses')
@@ -87,7 +103,7 @@ class Reports {
         ),
         build: (_) => [
           if (courses.isEmpty)
-            pw.Text('Este ciclo no tiene cursos registrados.'),
+            pw.Text(tr("This term has no registered courses.")),
           for (final course in courses) ...[
             pw.Text(
               course.string('name'),
@@ -106,16 +122,26 @@ class Reports {
               ].where((value) => value.isNotEmpty).join(' · '),
             ),
             pw.Text(
-              'Nota acumulada: ${numeric(state.progress(course).earned)} / 100',
+              tr("Accumulated grade: {0} / 100", [
+                numeric(state.progress(course).earned),
+              ]),
             ),
             pw.Text(
-              'Peso evaluado: ${numeric(state.progress(course).evaluated)} % · Mínimo de aprobación: ${numeric(course.number('passing_grade'))} / 100',
+              tr("Graded weight: {0}% · Passing grade: {1} / 100", [
+                numeric(state.progress(course).evaluated),
+                numeric(course.number('passing_grade')),
+              ]),
             ),
             pw.SizedBox(height: 6),
             pw.TableHelper.fromTextArray(
               headerDecoration: const pw.BoxDecoration(color: _border),
               cellStyle: const pw.TextStyle(fontSize: 9),
-              headers: ['Rubro', 'Evaluación', 'Fecha', 'Puntos'],
+              headers: [
+                tr("Category"),
+                tr("Evaluation"),
+                tr("Date"),
+                tr("Points"),
+              ],
               data: [
                 for (final rubric in state.rubrics(course.id))
                   for (final evaluation in state.evaluations(rubric.id))
@@ -124,7 +150,7 @@ class Reports {
                       evaluation.string('name'),
                       readableDate(evaluation.date('date')),
                       evaluation['earned_points'] == null
-                          ? 'Pendiente'
+                          ? tr("Pending")
                           : '${numeric(evaluation.number('earned_points'))} / ${numeric(evaluation.number('total_points'))}',
                     ],
               ],
@@ -134,10 +160,18 @@ class Reports {
         ],
       ),
     );
-    await Printing.sharePdf(
-      bytes: await doc.save(),
-      filename: 'ADNE-reporte-ciclo-${cycle.id}.pdf',
-    );
+    final bytes = await doc.save();
+    final name = 'ADNE-term-${cycle.id}.pdf';
+    if (save) {
+      await FilePicker.platform.saveFile(
+        fileName: name,
+        bytes: bytes,
+        type: FileType.custom,
+        allowedExtensions: ['pdf'],
+      );
+    } else {
+      await Printing.sharePdf(bytes: bytes, filename: name);
+    }
   }
 
   static Future<void> shareSchedule(
@@ -145,8 +179,8 @@ class Reports {
     List<RowData> blocks,
     String careers,
   ) async {
-    final doc = await _document('Horario semanal');
-    final header = await _header('Horario semanal', [
+    final doc = await _document(tr("Weekly schedule"));
+    final header = await _header(null, [
       ...studentLines(profile),
       if (careers.isNotEmpty) careers,
     ]);
@@ -161,7 +195,7 @@ class Reports {
           pw.TableHelper.fromTextArray(
             headerDecoration: const pw.BoxDecoration(color: _border),
             cellStyle: const pw.TextStyle(fontSize: 7),
-            headers: ['Hora', ...weekdays],
+            headers: [tr("Time"), ...weekdays],
             data: [
               for (var hour = 7; hour <= 21; hour++)
                 [
@@ -181,17 +215,12 @@ class Reports {
                 ],
             ],
           ),
-          pw.SizedBox(height: 8),
-          pw.Text(
-            'Este formato de horario por bloques lectivos es recomendado para la Universidad de Costa Rica (UCR).',
-            style: const pw.TextStyle(fontSize: 8),
-          ),
         ],
       ),
     );
     await Printing.sharePdf(
       bytes: await doc.save(),
-      filename: 'ADNE-horario.pdf',
+      filename: 'ADNE-schedule.pdf',
     );
   }
 }

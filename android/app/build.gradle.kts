@@ -3,11 +3,6 @@ import java.util.Base64
 plugins {
     id("com.android.application")
     id("dev.flutter.flutter-gradle-plugin")
-    id("com.google.gms.google-services") apply false
-}
-
-if (file("google-services.json").isFile) {
-    apply(plugin = "com.google.gms.google-services")
 }
 
 val keystoreBase64 = providers.environmentVariable("KEYSTORE_BASE64").orNull

@@ -1,3 +1,4 @@
+import '../core/localization.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -81,7 +82,7 @@ class FormFieldText extends StatelessWidget {
       onChanged: onChanged,
       validator: (input) {
         final value = input?.trim() ?? '';
-        if (required && value.isEmpty) return 'Completa este campo.';
+        if (required && value.isEmpty) return tr("Complete this field.");
         return validator?.call(value);
       },
     ),
@@ -98,7 +99,7 @@ String? numberRange(
   if (optional && value.isEmpty) return null;
   final number = parseNumber(value);
   return number == null || number < min || number > max
-      ? 'Ingresa un valor entre ${numeric(min)} y ${numeric(max)}.'
+      ? tr("Enter a value between {0} and {1}.", [numeric(min), numeric(max)])
       : null;
 }
 
@@ -116,7 +117,7 @@ Future<bool> confirm(
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancelar'),
+            child: Text(tr("Cancel")),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
@@ -139,9 +140,9 @@ Future<void> openLink(BuildContext context, String url) async {
     } catch (_) {}
   }
   if (context.mounted) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('No se pudo abrir el enlace.')),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(tr("Could not open the link."))));
   }
 }
 
@@ -246,7 +247,7 @@ class _EditFormState extends State<_EditForm> {
       actions: [
         TextButton(
           onPressed: saving ? null : () => Navigator.pop(context),
-          child: const Text('Cancelar'),
+          child: Text(tr("Cancel")),
         ),
         FilledButton(
           onPressed: saving
@@ -272,7 +273,7 @@ class _EditFormState extends State<_EditForm> {
                     }
                   }
                 },
-          child: Text(saving ? 'Guardando…' : 'Guardar'),
+          child: Text(saving ? tr("Saving…") : tr("Save")),
         ),
       ],
     ),

@@ -1,3 +1,4 @@
+import '../core/localization.dart';
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
@@ -28,6 +29,7 @@ class LocalStore {
     'rubrics',
     'evaluations',
     'schedule_blocks',
+    'important_documents',
     'settings',
   ];
 
@@ -35,8 +37,33 @@ class LocalStore {
     final schema = await rootBundle.loadString('database/schema.sql');
     final database = await openDatabase(
       path.join(await getDatabasesPath(), 'adne.db'),
-      version: 1,
+      version: 2,
       onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
+      onUpgrade: (db, oldVersion, _) async {
+        if (oldVersion < 2) {
+          await db.execute(
+            'ALTER TABLE student_profile RENAME TO legacy_profile',
+          );
+          await db.execute(schema.split(';').first);
+          await db.execute('''
+            INSERT INTO student_profile (id, full_name, student_number, email, passing_grade)
+            SELECT id, full_name, CASE WHEN trim(student_number) = ''
+              THEN identity_number ELSE student_number END, email, passing_grade
+            FROM legacy_profile
+          ''');
+          await db.execute('DROP TABLE legacy_profile');
+          await db.execute(
+            schema
+                .split(';')
+                .firstWhere(
+                  (sql) => sql.trimLeft().startsWith(
+                    'CREATE TABLE important_documents',
+                  ),
+                ),
+          );
+          await db.delete('settings', where: "key GLOB 'drive_*'");
+        }
+      },
       onCreate: (db, version) async {
         for (final sql in schema.split(';').map((sql) => sql.trim())) {
           if (sql.isNotEmpty) await db.execute(sql);
@@ -59,14 +86,10 @@ class LocalStore {
     }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
-  Future<void> enter({
-    String name = 'Estudiante Invitado',
-    String email = '',
-  }) async {
+  Future<void> enter(String name) async {
     await database.insert('student_profile', {
       'id': 1,
       'full_name': name,
-      'email': email,
     }, conflictAlgorithm: ConflictAlgorithm.ignore);
   }
 
@@ -89,16 +112,16 @@ class LocalStore {
                   ...others.map((row) => row.number('weight')),
                 ]) >
                 100) {
-              throw const FormatException(
-                'Los rubros del curso no pueden superar el 100 %.',
+              throw FormatException(
+                tr("Course category weights cannot exceed 100%."),
               );
             }
             final expected = values['expected_count'] as int?;
             if (id != null && expected != null) {
               final count = await _evaluationCount(transaction, id);
               if (count > expected) {
-                throw const FormatException(
-                  'Ya existen más evaluaciones en este rubro.',
+                throw FormatException(
+                  tr("This category already has more evaluations than that."),
                 );
               }
             }
@@ -119,12 +142,17 @@ class LocalStore {
             if (expected != null &&
                 await _evaluationCount(transaction, rubricId, except: id) >=
                     expected) {
-              throw const FormatException(
-                'El rubro ya alcanzó su cantidad de evaluaciones.',
+              throw FormatException(
+                tr("This category has reached its evaluation limit."),
               );
             }
           case 'academic_cycles':
-            if (id != null) await _checkActiveCycle(transaction, id);
+            if (id != null) {
+              await _checkActiveCycle(transaction, id);
+              if (values['archived'] == 1) {
+                await _validateArchive(transaction, id);
+              }
+            }
         }
         if (id == null) {
           await transaction.insert(table, values);
@@ -137,6 +165,51 @@ class LocalStore {
           );
         }
       });
+
+  Future<void> _validateArchive(Transaction transaction, int cycleId) async {
+    final courses = await transaction.query(
+      'courses',
+      where: 'cycle_id = ?',
+      whereArgs: [cycleId],
+    );
+    final issues = <String>[];
+    for (final course in courses) {
+      final rubrics = await transaction.query(
+        'rubrics',
+        where: 'course_id = ?',
+        whereArgs: [course.id],
+      );
+      final name = course.string('name');
+      if (sumWeights(rubrics.map((rubric) => rubric.number('weight'))) != 100) {
+        issues.add(tr("{0} — Category weights must total 100%", [name]));
+      }
+      for (final rubric in rubrics) {
+        final evaluations = await transaction.query(
+          'evaluations',
+          where: 'rubric_id = ?',
+          whereArgs: [rubric.id],
+        );
+        final required = rubric['expected_count'] as int? ?? 1;
+        final label = '$name / ${rubric.string('name')}';
+        if (evaluations.length < required) {
+          issues.add(tr("{0} — Evaluations still need to be added", [label]));
+        }
+        for (final evaluation in evaluations.where(
+          (row) => row['earned_points'] == null,
+        )) {
+          issues.add('$label / ${evaluation.string('name')}');
+        }
+      }
+    }
+    if (issues.isNotEmpty) {
+      throw FormatException(
+        tr(
+          "Finish grading and complete all categories before archiving.\n{0}",
+          [issues.join('\n')],
+        ),
+      );
+    }
+  }
 
   Future<int> _evaluationCount(
     Transaction transaction,
@@ -157,7 +230,7 @@ class LocalStore {
       whereArgs: [cycleId],
     );
     if (rows.single.integer('archived') == 1) {
-      throw const FormatException('El ciclo archivado es de solo lectura.');
+      throw FormatException(tr("The archived term is read-only."));
     }
   }
 
@@ -202,7 +275,7 @@ class LocalStore {
       );
       if (conflicts.isNotEmpty) {
         throw FormatException(
-          'El bloque coincide con ${conflicts.first.string('name')}.',
+          tr("The block overlaps with {0}.", [conflicts.first.string('name')]),
         );
       }
     }
@@ -230,23 +303,18 @@ class LocalStore {
 
   Future<String> exportBackup() async {
     final data = await readAll();
-    data['settings'] = data['settings']!
-        .where((row) => !row.string('key').startsWith('drive_'))
-        .toList();
-    return jsonEncode({'format': 'adne-backup', 'version': 1, 'tables': data});
+    return jsonEncode({'format': 'adne-backup', 'version': 2, 'tables': data});
   }
 
-  Future<void> restore(
-    String json, {
-    Map<String, String> deviceSettings = const {},
-  }) async {
+  Future<void> restore(String json) async {
     final payload = jsonDecode(json);
     if (payload is! Map<String, dynamic> ||
         payload['format'] != 'adne-backup' ||
-        payload['version'] != 1 ||
+        ![1, 2].contains(payload['version']) ||
         payload['tables'] is! Map<String, dynamic>) {
-      throw const FormatException('Formato de respaldo ADNE no compatible.');
+      throw FormatException(tr("Unsupported ADNE backup format."));
     }
+    final legacy = payload['version'] == 1;
     final contents = payload['tables'] as Map<String, dynamic>;
     await database.transaction((transaction) async {
       await _clear(transaction);
@@ -254,20 +322,27 @@ class LocalStore {
         final columns = (await transaction.rawQuery(
           'PRAGMA table_info($table)',
         )).map((column) => column.string('name')).toSet();
-        final rows = contents[table];
+        final rows = legacy && table == 'important_documents'
+            ? const <Object?>[]
+            : contents[table];
         if (rows is! List<dynamic>) {
-          throw const FormatException('El respaldo está incompleto.');
+          throw FormatException(tr("The backup is incomplete."));
         }
         for (final row in rows) {
           if (row is! Map<String, dynamic>) {
-            throw const FormatException(
-              'El respaldo contiene datos inválidos.',
-            );
+            throw FormatException(tr("The backup contains invalid data."));
           }
-          if (!row.keys.every(columns.contains)) {
-            throw const FormatException(
-              'El respaldo contiene campos desconocidos.',
-            );
+          final values = Map<String, Object?>.from(row);
+          if (legacy && table == 'student_profile') {
+            final identity = values.remove('identity_number');
+            final studentNumber = values['student_number'];
+            if (studentNumber == null ||
+                studentNumber is String && studentNumber.trim().isEmpty) {
+              values['student_number'] = identity ?? '';
+            }
+          }
+          if (!values.keys.every(columns.contains)) {
+            throw FormatException(tr("The backup contains unknown fields."));
           }
           final key = row['key'];
           if (table == 'settings' &&
@@ -275,14 +350,8 @@ class LocalStore {
               key.startsWith('drive_')) {
             continue;
           }
-          await transaction.insert(table, Map<String, Object?>.from(row));
+          await transaction.insert(table, values);
         }
-      }
-      for (final entry in deviceSettings.entries) {
-        await transaction.insert('settings', {
-          'key': entry.key,
-          'value': entry.value,
-        });
       }
       final invalidWeights = await transaction.rawQuery(
         'SELECT course_id FROM rubrics GROUP BY course_id HAVING SUM(ROUND(weight * 100)) > 10000',
@@ -302,9 +371,7 @@ class LocalStore {
           invalidWeights.isNotEmpty ||
           invalidCounts.isNotEmpty ||
           overlaps.isNotEmpty) {
-        throw const FormatException(
-          'El respaldo contiene datos académicos inválidos.',
-        );
+        throw FormatException(tr("The backup contains invalid academic data."));
       }
     });
   }
@@ -316,80 +383,4 @@ class LocalStore {
       await transaction.delete(table);
     }
   }
-
-  Future<void> seedDemo(DateTime today) =>
-      database.transaction((transaction) async {
-        if ((await transaction.query('student_profile')).isNotEmpty) return;
-        String dateAt(int days) =>
-            _day(DateTime(today.year, today.month, today.day + days));
-        await transaction.insert('student_profile', {
-          'id': 1,
-          'full_name': 'Estudiante Demo',
-          'student_number': 'C12345',
-        });
-        final career = await transaction.insert('careers', {
-          'name': 'Informática Empresarial',
-          'institution': 'Universidad de Costa Rica',
-          'plan_url': 'https://www.ucr.ac.cr/',
-          'notes': 'Ejemplo de seguimiento semestral.',
-        });
-        final cycle = await transaction.insert('academic_cycles', {
-          'name': 'Ciclo lectivo de ejemplo',
-          'start_date': dateAt(-35),
-          'end_date': dateAt(65),
-        });
-        for (final (index, name, code) in [
-          (0, 'Programación II', 'IF-2000'),
-          (1, 'Bases de Datos', 'IF-3000'),
-          (2, 'Estadística Aplicada', 'IF-4000'),
-        ]) {
-          final course = await transaction.insert('courses', {
-            'name': name,
-            'code': code,
-            'career_id': career,
-            'cycle_id': cycle,
-            'passing_grade': 70,
-          });
-          final exams = await transaction.insert('rubrics', {
-            'name': 'Exámenes',
-            'course_id': course,
-            'weight': 60,
-            'expected_count': 2,
-          });
-          final projects = await transaction.insert('rubrics', {
-            'name': 'Proyecto',
-            'course_id': course,
-            'weight': 40,
-          });
-          for (final (rubric, title, offset, score) in [
-            (exams, 'Primer parcial', -8 + index, 41 - index * 3),
-            (exams, 'Segundo parcial', 6 + index * 2, null),
-            (projects, 'Entrega del proyecto', 21 + index, null),
-          ]) {
-            await transaction.insert('evaluations', {
-              'rubric_id': rubric,
-              'name': title,
-              'date': dateAt(offset),
-              'total_points': 50,
-              'earned_points': score,
-            });
-          }
-          for (final day in [index + 1, index + 4]) {
-            await transaction.insert('schedule_blocks', {
-              'course_id': course,
-              'name': name,
-              'code': code,
-              'room': 'Laboratorio ${index + 1}',
-              'weekday': day,
-              'start_minute': 480 + 120 * index,
-              'end_minute': 590 + 120 * index,
-              'color': [0xFF09B5C8, 0xFFE1F3F5, 0xFF033E44][index],
-              'group_key': 'demo-$index',
-            });
-          }
-        }
-      });
 }
-
-String _day(DateTime day) =>
-    '${day.year.toString().padLeft(4, '0')}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';

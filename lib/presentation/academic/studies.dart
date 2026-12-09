@@ -1,3 +1,4 @@
+import '../../core/localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/formatting.dart';
@@ -5,6 +6,8 @@ import '../../data/app_state.dart';
 import '../../data/local_store.dart';
 import '../common.dart';
 import 'courses.dart';
+import 'archived_cycle.dart';
+import 'important_documents.dart';
 
 class StudiesScreen extends StatelessWidget {
   const StudiesScreen(this.state, {super.key});
@@ -19,19 +22,19 @@ class StudiesScreen extends StatelessWidget {
     final plan = TextEditingController(text: career?['plan_url'] as String?);
     await editForm(
       context,
-      title: career == null ? 'Nueva carrera' : 'Editar carrera',
+      title: career == null ? tr("New degree") : tr("Edit degree"),
       controllers: [name, institution, notes, plan],
       fields: (_) => [
-        FormFieldText(name, 'Nombre de la carrera', required: true),
-        FormFieldText(institution, 'Institución o sede'),
-        FormFieldText(notes, 'Notas', maxLines: 3),
+        FormFieldText(name, tr("Degree name"), required: true),
+        FormFieldText(institution, tr("Institution or campus")),
+        FormFieldText(notes, tr("Notes"), maxLines: 3),
         FormFieldText(
           plan,
-          'Enlace al plan de estudios',
+          tr("Study plan link"),
           keyboard: TextInputType.url,
           validator: (value) => value.isEmpty || isWebUrl(value)
               ? null
-              : 'Usa una dirección web válida con http o https.',
+              : tr("Use a valid http or https web address."),
         ),
       ],
       save: () => state.save(
@@ -53,17 +56,21 @@ class StudiesScreen extends StatelessWidget {
         DateTime.now().add(const Duration(days: 120));
     await editForm(
       context,
-      title: cycle == null ? 'Nuevo ciclo lectivo' : 'Editar ciclo lectivo',
+      title: cycle == null ? tr("New academic term") : tr("Edit academic term"),
       controllers: [name],
       fields: (update) => [
-        FormFieldText(name, 'Nombre del ciclo', required: true),
-        DateControl('Inicio', start, (value) => update(() => start = value)),
-        DateControl('Fin', end, (value) => update(() => end = value)),
+        FormFieldText(name, tr("Term name"), required: true),
+        DateControl(
+          tr('Start date'),
+          start,
+          (value) => update(() => start = value),
+        ),
+        DateControl(tr('End date'), end, (value) => update(() => end = value)),
       ],
       save: () {
         if (dayKey(end).compareTo(dayKey(start)) < 0) {
-          throw const FormatException(
-            'La fecha final debe ser igual o posterior al inicio.',
+          throw FormatException(
+            tr("The end date must be on or after the start date."),
           );
         }
         return state.save(
@@ -87,14 +94,14 @@ class StudiesScreen extends StatelessWidget {
     if (state
         .rows('courses')
         .any((course) => course.integer(foreignKey) == row.id)) {
-      state.show('Este elemento todavía tiene cursos vinculados.');
+      state.show(tr("This item still has linked courses."));
       return;
     }
     if (await confirm(
       context,
-      'Eliminar $label',
-      'Se eliminará «${row.string('name')}».',
-      'Eliminar',
+      tr("Delete {0}", [label]),
+      tr("“{0}” will be deleted.", [row.string('name')]),
+      tr("Delete"),
     )) {
       await state.run(() => state.store.remove(table, row.id));
     }
@@ -107,17 +114,17 @@ class StudiesScreen extends StatelessWidget {
     return ScreenList(
       children: [
         Section(
-          title: 'Carreras y planes de estudios',
+          title: tr("Degrees and study plans"),
           children: [
             FilledButton.icon(
               onPressed: state.busy ? null : () => _career(context),
               icon: const Icon(Icons.add),
-              label: const Text('Nueva carrera'),
+              label: Text(tr("New degree")),
             ),
             if (careers.isEmpty)
-              const EmptyMessage(
+              EmptyMessage(
                 Icons.school_outlined,
-                'Agrega la carrera a la que pertenecen tus cursos.',
+                tr("Add the degree associated with your courses."),
               ),
             for (final career in careers)
               ExpansionTile(
@@ -135,7 +142,7 @@ class StudiesScreen extends StatelessWidget {
                       onPressed: () =>
                           openLink(context, career.string('plan_url')),
                       icon: const Icon(Icons.open_in_new),
-                      label: const Text('Abrir plan de estudios'),
+                      label: Text(tr("Open study plan")),
                     ),
                   for (final course
                       in state
@@ -147,7 +154,9 @@ class StudiesScreen extends StatelessWidget {
                       dense: true,
                       title: Text(course.string('name')),
                       subtitle: Text(
-                        state.isArchived(course) ? 'Archivado' : 'Activo',
+                        state.isArchived(course)
+                            ? tr("Archived")
+                            : tr("Active"),
                       ),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: () => openCourse(context, state, course.id),
@@ -159,7 +168,7 @@ class StudiesScreen extends StatelessWidget {
                         onPressed: state.busy
                             ? null
                             : () => _career(context, career),
-                        child: const Text('Editar carrera'),
+                        child: Text(tr("Edit degree")),
                       ),
                       TextButton(
                         onPressed: state.busy
@@ -168,9 +177,9 @@ class StudiesScreen extends StatelessWidget {
                                 context,
                                 'careers',
                                 career,
-                                'carrera',
+                                tr("degree"),
                               ),
-                        child: const Text('Eliminar carrera'),
+                        child: Text(tr("Delete degree")),
                       ),
                     ],
                   ),
@@ -179,17 +188,17 @@ class StudiesScreen extends StatelessWidget {
           ],
         ),
         Section(
-          title: 'Ciclos lectivos',
+          title: tr("Academic terms"),
           children: [
             FilledButton.icon(
               onPressed: state.busy ? null : () => _cycle(context),
               icon: const Icon(Icons.add),
-              label: const Text('Nuevo ciclo lectivo'),
+              label: Text(tr("New academic term")),
             ),
             if (cycles.isEmpty)
-              const EmptyMessage(
+              EmptyMessage(
                 Icons.date_range_outlined,
-                'Define el inicio y el fin de tu ciclo lectivo.',
+                tr("Set the start and end of your academic term."),
               ),
             for (final cycle in cycles)
               ListTile(
@@ -197,31 +206,40 @@ class StudiesScreen extends StatelessWidget {
                 title: Text(cycle.string('name')),
                 subtitle: Text(
                   '${readableDate(cycle.date('start_date'))} – ${readableDate(cycle.date('end_date'))}'
-                  '${cycle.integer('archived') == 1 ? '\nArchivado' : ''}',
+                  '${cycle.integer('archived') == 1 ? '\n${tr('Archived')}' : ''}',
                 ),
+                onTap: cycle.integer('archived') == 1
+                    ? () => openArchivedCycle(context, state, cycle)
+                    : null,
                 trailing: cycle.integer('archived') == 1
                     ? const Icon(Icons.archive_outlined)
                     : PopupMenuButton<String>(
                         enabled: !state.busy,
-                        tooltip: 'Opciones del ciclo',
+                        tooltip: tr("Term options"),
                         onSelected: (action) {
                           if (action == 'edit') {
                             _cycle(context, cycle);
                           } else {
-                            _remove(context, 'academic_cycles', cycle, 'ciclo');
+                            _remove(
+                              context,
+                              'academic_cycles',
+                              cycle,
+                              tr("term"),
+                            );
                           }
                         },
-                        itemBuilder: (_) => const [
-                          PopupMenuItem(value: 'edit', child: Text('Editar')),
+                        itemBuilder: (_) => [
+                          PopupMenuItem(value: 'edit', child: Text(tr("Edit"))),
                           PopupMenuItem(
                             value: 'delete',
-                            child: Text('Eliminar'),
+                            child: Text(tr("Delete")),
                           ),
                         ],
                       ),
               ),
           ],
         ),
+        ImportantDocuments(state),
       ],
     );
   }

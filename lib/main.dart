@@ -3,8 +3,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:intl/intl.dart';
 
 import 'core/brand.dart';
+import 'core/localization.dart';
+import 'domain/theme_schedule.dart';
 import 'data/app_state.dart';
 import 'data/local_store.dart';
 import 'presentation/academic/courses.dart';
@@ -13,10 +16,11 @@ import 'presentation/academic/studies.dart';
 import 'presentation/entry.dart';
 import 'presentation/profile.dart';
 import 'presentation/schedule/schedule.dart';
+import 'presentation/settings.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await initializeDateFormatting('es_CR');
+  await initializeDateFormatting();
   runApp(AdneApp(start: _open));
 }
 
@@ -36,46 +40,92 @@ class AdneApp extends StatefulWidget {
 
 class _AdneAppState extends State<AdneApp> {
   late Future<AppState> startup = widget.start();
-  late final ThemeData theme = brandTheme();
+  final lightTheme = brandTheme();
+  final darkTheme = brandTheme(dark: true);
+  Timer? _clock;
+  int _minute = DateTime.now().hour * 60 + DateTime.now().minute;
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-    title: 'ADNE',
-    debugShowCheckedModeBanner: false,
-    theme: theme,
-    locale: const Locale('es', 'CR'),
-    supportedLocales: const [Locale('es', 'CR'), Locale('es')],
-    localizationsDelegates: GlobalMaterialLocalizations.delegates,
-    home: FutureBuilder<AppState>(
-      future: startup,
-      builder: (context, snapshot) {
-        if (snapshot.hasError) {
-          return Scaffold(
+  void initState() {
+    super.initState();
+    _clock = Timer.periodic(const Duration(seconds: 1), (_) {
+      final now = DateTime.now();
+      final minute = now.hour * 60 + now.minute;
+      if (minute != _minute) setState(() => _minute = minute);
+    });
+  }
+
+  @override
+  void dispose() {
+    _clock?.cancel();
+    super.dispose();
+  }
+
+  Widget _app(AppState? state, Widget home) {
+    final language = state?.language ?? 'es';
+    Intl.defaultLocale = language;
+    final now = DateTime.now();
+    final dark =
+        state != null &&
+        isDarkAt(
+          minute: now.hour * 60 + now.minute,
+          darkStart: state.themeTime('dark_start', 1080),
+          lightStart: state.themeTime('light_start', 360),
+          automatic: state.setting('automatic_theme') == '1',
+          manualDark: state.setting('theme') == 'dark',
+        );
+    return MaterialApp(
+      title: 'ADNE',
+      debugShowCheckedModeBanner: false,
+      theme: lightTheme,
+      darkTheme: darkTheme,
+      themeMode: dark ? ThemeMode.dark : ThemeMode.light,
+      locale: Locale(language),
+      supportedLocales: supportedLocales,
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      home: home,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<AppState>(
+    future: startup,
+    builder: (context, snapshot) {
+      if (snapshot.hasError) {
+        return _app(
+          null,
+          Scaffold(
             body: Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Text('No se pudo abrir la base de datos local.'),
+                    Text(tr("Could not open the local database.")),
                     FilledButton(
                       onPressed: () => setState(() => startup = widget.start()),
-                      child: const Text('Reintentar'),
+                      child: Text(tr("Try again")),
                     ),
                   ],
                 ),
               ),
             ),
-          );
-        }
-        if (!snapshot.hasData) {
-          return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
-          );
-        }
-        return _Session(state: snapshot.requireData);
-      },
-    ),
+          ),
+        );
+      }
+      if (!snapshot.hasData) {
+        return _app(
+          null,
+          const Scaffold(body: Center(child: CircularProgressIndicator())),
+        );
+      }
+      final state = snapshot.requireData;
+      return ListenableBuilder(
+        listenable: state,
+        child: _Session(state: state),
+        builder: (_, child) => _app(state, child!),
+      );
+    },
   );
 }
 
@@ -87,16 +137,14 @@ class _Session extends StatefulWidget {
   State<_Session> createState() => _SessionState();
 }
 
-class _SessionState extends State<_Session> with WidgetsBindingObserver {
+class _SessionState extends State<_Session> {
   int selected = 0;
   AppState get state => widget.state;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
     state.addListener(_refresh);
-    unawaited(state.resumeDrive());
     unawaited(state.refreshReminders());
   }
 
@@ -114,13 +162,7 @@ class _SessionState extends State<_Session> with WidgetsBindingObserver {
   }
 
   @override
-  void didChangeAppLifecycleState(AppLifecycleState lifecycle) {
-    if (lifecycle == AppLifecycleState.resumed) unawaited(state.resumeDrive());
-  }
-
-  @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
     state.removeListener(_refresh);
     state.dispose();
     super.dispose();
@@ -128,6 +170,7 @@ class _SessionState extends State<_Session> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    Localizations.localeOf(context);
     if (state.profile == null) return WelcomeScreen(state);
     final pages = [
       DashboardScreen(state, onStudies: () => setState(() => selected = 2)),
@@ -136,18 +179,21 @@ class _SessionState extends State<_Session> with WidgetsBindingObserver {
       ScheduleScreen(state),
       ProfileScreen(state),
     ];
-    const titles = ['Inicio', 'Cursos', 'Estudios', 'Horario', 'Mi perfil'];
+    final titles = [
+      tr("Home"),
+      tr("Courses"),
+      tr("Studies"),
+      tr("Schedule"),
+      tr("My profile"),
+    ];
     return Scaffold(
       appBar: AppBar(
         title: Text(titles[selected]),
         actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 16),
-            child: Image.asset(
-              'assets/brand/adne-isotipo.png',
-              width: 34,
-              height: 34,
-            ),
+          IconButton(
+            tooltip: tr('Settings'),
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: () => openSettings(context, state),
           ),
         ],
       ),
@@ -162,31 +208,31 @@ class _SessionState extends State<_Session> with WidgetsBindingObserver {
       bottomNavigationBar: NavigationBar(
         selectedIndex: selected,
         onDestinationSelected: (index) => setState(() => selected = index),
-        destinations: const [
+        destinations: [
           NavigationDestination(
             icon: Icon(Icons.home_outlined),
             selectedIcon: Icon(Icons.home),
-            label: 'Inicio',
+            label: tr("Home"),
           ),
           NavigationDestination(
             icon: Icon(Icons.menu_book_outlined),
             selectedIcon: Icon(Icons.menu_book),
-            label: 'Cursos',
+            label: tr("Courses"),
           ),
           NavigationDestination(
             icon: Icon(Icons.school_outlined),
             selectedIcon: Icon(Icons.school),
-            label: 'Estudios',
+            label: tr("Studies"),
           ),
           NavigationDestination(
             icon: Icon(Icons.view_week_outlined),
             selectedIcon: Icon(Icons.view_week),
-            label: 'Horario',
+            label: tr("Schedule"),
           ),
           NavigationDestination(
             icon: Icon(Icons.person_outline),
             selectedIcon: Icon(Icons.person),
-            label: 'Mi perfil',
+            label: tr("My profile"),
           ),
         ],
       ),

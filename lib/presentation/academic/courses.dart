@@ -1,3 +1,4 @@
+import '../../core/localization.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
@@ -8,10 +9,10 @@ import '../../data/local_store.dart';
 import '../../domain/grading.dart';
 import '../common.dart';
 
-const scaleLabels = {
-  ScoreScale.percentage: 'Porcentaje (%)',
-  ScoreScale.grade: 'Nota base 100',
-  ScoreScale.points: 'Puntos',
+Map<ScoreScale, String> get scaleLabels => {
+  ScoreScale.percentage: tr("Percentage (%)"),
+  ScoreScale.grade: tr("Grade out of 100"),
+  ScoreScale.points: tr("Points"),
 };
 
 void openCourse(BuildContext context, AppState state, int id) {
@@ -37,38 +38,43 @@ class CoursesScreen extends StatelessWidget {
     return ScreenList(
       children: [
         Section(
-          title: 'Cursos activos',
+          title: tr("Active courses"),
           children: [
             FilledButton.icon(
               onPressed: canAdd && !state.busy
                   ? () => _editCourse(context, state)
                   : null,
               icon: const Icon(Icons.add),
-              label: const Text('Nuevo curso'),
+              label: Text(tr("New course")),
             ),
             if (!canAdd)
-              const EmptyMessage(
+              EmptyMessage(
                 Icons.info_outline,
-                'Crea una carrera y un ciclo activo desde Estudios para agregar cursos.',
+                tr(
+                  "Create a degree and an active term in Studies before adding courses.",
+                ),
               ),
             if (canAdd && courses.isEmpty)
-              const EmptyMessage(
+              EmptyMessage(
                 Icons.menu_book_outlined,
-                'Todavía no tienes cursos activos.',
+                tr("You have no active courses yet."),
               ),
             for (final course in courses) _CourseTile(state, course),
           ],
         ),
-        Section(
-          title: 'Historial',
-          children: [
-            if (archived.isEmpty)
-              const EmptyMessage(
-                Icons.history,
-                'Los cursos archivados aparecerán aquí.',
-              ),
-            for (final course in archived) _CourseTile(state, course),
-          ],
+        Card(
+          child: ExpansionTile(
+            title: Text(tr("Course history")),
+            childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            children: [
+              if (archived.isEmpty)
+                EmptyMessage(
+                  Icons.history,
+                  tr("Archived courses will appear here."),
+                ),
+              for (final course in archived) _CourseTile(state, course),
+            ],
+          ),
         ),
       ],
     );
@@ -119,16 +125,16 @@ Future<void> _editCourse(
   var cycle = course?.integer('cycle_id') ?? cycles.first.id;
   await editForm(
     context,
-    title: course == null ? 'Nuevo curso' : 'Editar curso',
+    title: course == null ? tr("New course") : tr("Edit course"),
     controllers: [name, code, grade],
     fields: (_) => [
-      FormFieldText(name, 'Nombre del curso', required: true),
-      FormFieldText(code, 'Código (opcional)'),
-      _RowPicker('Carrera', careers, career, (value) => career = value),
-      _RowPicker('Ciclo lectivo', cycles, cycle, (value) => cycle = value),
+      FormFieldText(name, tr("Course name"), required: true),
+      FormFieldText(code, tr("Code (optional)")),
+      _RowPicker(tr("Degree"), careers, career, (value) => career = value),
+      _RowPicker(tr("Academic term"), cycles, cycle, (value) => cycle = value),
       FormFieldText(
         grade,
-        'Nota mínima de aprobación',
+        tr("Minimum passing grade"),
         keyboard: decimalKeyboard,
         validator: numberRange,
       ),
@@ -203,30 +209,30 @@ class _CourseScreenState extends State<CourseScreen> {
     var fixed = rubric?['expected_count'] != null;
     await editForm(
       context,
-      title: rubric == null ? 'Nuevo rubro' : 'Editar rubro',
+      title: rubric == null ? tr("New category") : tr("Edit category"),
       controllers: [name, weight, count],
       fields: (update) => [
-        FormFieldText(name, 'Nombre del rubro', required: true),
+        FormFieldText(name, tr("Category name"), required: true),
         FormFieldText(
           weight,
-          'Peso (%)',
+          tr("Weight (%)"),
           keyboard: decimalKeyboard,
           validator: (value) => numberRange(value, min: .01),
         ),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
-          title: Text(fixed ? 'Cantidad fija' : 'Por definir / No se sabe'),
+          title: Text(fixed ? tr("Fixed count") : tr("To be determined")),
           value: fixed,
           onChanged: (value) => update(() => fixed = value),
         ),
         if (fixed)
           FormFieldText(
             count,
-            'Cantidad de evaluaciones',
+            tr("Evaluation count"),
             keyboard: TextInputType.number,
             validator: (value) => (int.tryParse(value) ?? 0) > 0
                 ? null
-                : 'Ingresa un entero mayor que cero.',
+                : tr("Enter a whole number greater than zero."),
           ),
       ],
       save: () => state.save(
@@ -268,14 +274,14 @@ class _CourseScreenState extends State<CourseScreen> {
     bool scoreChanged = false;
     await editForm(
       context,
-      title: evaluation == null ? 'Nueva evaluación' : 'Editar evaluación',
+      title: evaluation == null ? tr("New evaluation") : tr("Edit evaluation"),
       controllers: [name, total, score],
       fields: (update) => [
-        FormFieldText(name, 'Nombre de la evaluación', required: true),
-        DateControl('Fecha', date, (value) => update(() => date = value)),
+        FormFieldText(name, tr("Evaluation name"), required: true),
+        DateControl(tr("Date"), date, (value) => update(() => date = value)),
         FormFieldText(
           total,
-          'Puntos totales',
+          tr("Total points"),
           keyboard: decimalKeyboard,
           validator: (value) => numberRange(value, min: .01, max: 1000000),
           onChanged: (_) => scoreChanged = true,
@@ -284,7 +290,7 @@ class _CourseScreenState extends State<CourseScreen> {
           padding: const EdgeInsets.only(bottom: 12),
           child: DropdownButtonFormField<ScoreScale>(
             initialValue: inputScale,
-            decoration: const InputDecoration(labelText: 'Escala de entrada'),
+            decoration: InputDecoration(labelText: tr("Input scale")),
             items: [
               for (final entry in scaleLabels.entries)
                 DropdownMenuItem(value: entry.key, child: Text(entry.value)),
@@ -305,7 +311,7 @@ class _CourseScreenState extends State<CourseScreen> {
         ),
         FormFieldText(
           score,
-          'Resultado (opcional)',
+          tr("Result (optional)"),
           keyboard: decimalKeyboard,
           onChanged: (_) => scoreChanged = true,
           validator: (value) => numberRange(
@@ -318,7 +324,7 @@ class _CourseScreenState extends State<CourseScreen> {
         ),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
-          title: const Text('Recordatorio a las 08:00'),
+          title: Text(tr("Reminder at 08:00")),
           value: reminder,
           onChanged: (value) => update(() => reminder = value),
         ),
@@ -327,7 +333,9 @@ class _CourseScreenState extends State<CourseScreen> {
         if (reminder && !await state.reminders.requestPermission()) {
           reminder = false;
           state.show(
-            'Android bloqueó las notificaciones. La evaluación se guardará.',
+            tr(
+              "Android blocked notifications. The evaluation will still be saved.",
+            ),
           );
         }
         final rawTotal = parseNumber(total.text)!;
@@ -359,9 +367,11 @@ class _CourseScreenState extends State<CourseScreen> {
   ) async {
     if (!await confirm(
       context,
-      'Eliminar $label',
-      'Se eliminará «${row.string('name')}» y sus datos asociados.',
-      'Eliminar',
+      tr("Delete {0}", [label]),
+      tr("“{0}” and its associated data will be deleted.", [
+        row.string('name'),
+      ]),
+      tr("Delete"),
     )) {
       return false;
     }
@@ -373,13 +383,13 @@ class _CourseScreenState extends State<CourseScreen> {
 
   String _result(RowData evaluation) {
     final earned = evaluation['earned_points'] as num?;
-    if (earned == null) return 'Pendiente de calificar';
+    if (earned == null) return tr("Awaiting grade");
     final total = evaluation.number('total_points');
     final result = numeric(scale.fromPoints(earned.toDouble(), total));
     return switch (scale) {
       ScoreScale.percentage => '$result %',
       ScoreScale.grade => '$result / 100',
-      ScoreScale.points => '$result / ${numeric(total)} pts',
+      ScoreScale.points => tr("{0} / {1} pts", [result, numeric(total)]),
     };
   }
 
@@ -389,7 +399,7 @@ class _CourseScreenState extends State<CourseScreen> {
     builder: (context, _) {
       final course = state.item('courses', widget.courseId);
       if (course == null) {
-        return Scaffold(appBar: AppBar(title: const Text('Curso')));
+        return Scaffold(appBar: AppBar(title: Text(tr("Course"))));
       }
       final archived = state.isArchived(course);
       final rubrics = state.rubrics(course.id);
@@ -403,7 +413,7 @@ class _CourseScreenState extends State<CourseScreen> {
           actions: [
             if (!archived)
               PopupMenuButton<String>(
-                tooltip: 'Opciones del curso',
+                tooltip: tr("Course options"),
                 enabled: editable,
                 onSelected: (action) async {
                   if (action == 'edit') {
@@ -412,15 +422,18 @@ class _CourseScreenState extends State<CourseScreen> {
                         context,
                         'courses',
                         course,
-                        'curso',
+                        tr("course"),
                       ) &&
                       context.mounted) {
                     Navigator.pop(context);
                   }
                 },
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: 'edit', child: Text('Editar curso')),
-                  PopupMenuItem(value: 'delete', child: Text('Eliminar curso')),
+                itemBuilder: (_) => [
+                  PopupMenuItem(value: 'edit', child: Text(tr("Edit course"))),
+                  PopupMenuItem(
+                    value: 'delete',
+                    child: Text(tr("Delete course")),
+                  ),
                 ],
               ),
           ],
@@ -428,23 +441,26 @@ class _CourseScreenState extends State<CourseScreen> {
         body: ScreenList(
           children: [
             if (archived)
-              const EmptyMessage(
+              EmptyMessage(
                 Icons.archive_outlined,
-                'Curso archivado · Solo lectura',
+                tr("Archived course · Read only"),
               ),
             _ProgressCard(state.progress(course)),
             Section(
-              title: 'Rubros y evaluaciones',
+              title: tr("Categories and evaluations"),
               children: [
                 if (weight < 100)
                   Text(
-                    'Peso asignado: ${numeric(weight)} %. Faltan ${numeric(100 - weight)} % por asignar.',
+                    tr("Assigned weight: {0}%. Unassigned: {1}%.", [
+                      numeric(weight),
+                      numeric(100 - weight),
+                    ]),
                   ),
                 const SizedBox(height: 10),
                 DropdownButtonFormField<ScoreScale>(
                   initialValue: scale,
-                  decoration: const InputDecoration(
-                    labelText: 'Mostrar resultados en',
+                  decoration: InputDecoration(
+                    labelText: tr("Display results as"),
                   ),
                   items: [
                     for (final entry in scaleLabels.entries)
@@ -464,7 +480,7 @@ class _CourseScreenState extends State<CourseScreen> {
                         ? () => _editRubric(context, course)
                         : null,
                     icon: const Icon(Icons.add),
-                    label: const Text('Agregar rubro'),
+                    label: Text(tr("Add category")),
                   ),
                 ],
               ],
@@ -474,7 +490,7 @@ class _CourseScreenState extends State<CourseScreen> {
                 title: rubric.string('name'),
                 subtitle:
                     '${numeric(rubric.number('weight'))} % · '
-                    '${rubric['expected_count'] ?? 'Por definir'}',
+                    '${rubric['expected_count'] ?? tr("To be set")}',
                 children: [
                   for (final evaluation in state.evaluations(rubric.id))
                     ListTile(
@@ -486,7 +502,7 @@ class _CourseScreenState extends State<CourseScreen> {
                       trailing: archived
                           ? null
                           : PopupMenuButton<String>(
-                              tooltip: 'Opciones de la evaluación',
+                              tooltip: tr("Evaluation options"),
                               enabled: editable,
                               onSelected: (action) => action == 'edit'
                                   ? _editEvaluation(context, rubric, evaluation)
@@ -494,16 +510,16 @@ class _CourseScreenState extends State<CourseScreen> {
                                       context,
                                       'evaluations',
                                       evaluation,
-                                      'evaluación',
+                                      tr("evaluation"),
                                     ),
-                              itemBuilder: (_) => const [
+                              itemBuilder: (_) => [
                                 PopupMenuItem(
                                   value: 'edit',
-                                  child: Text('Editar evaluación'),
+                                  child: Text(tr("Edit evaluation")),
                                 ),
                                 PopupMenuItem(
                                   value: 'delete',
-                                  child: Text('Eliminar evaluación'),
+                                  child: Text(tr("Delete evaluation")),
                                 ),
                               ],
                             ),
@@ -516,20 +532,24 @@ class _CourseScreenState extends State<CourseScreen> {
                           onPressed: editable
                               ? () => _editEvaluation(context, rubric)
                               : null,
-                          child: const Text('Agregar evaluación'),
+                          child: Text(tr("Add evaluation")),
                         ),
                         TextButton(
                           onPressed: editable
                               ? () => _editRubric(context, course, rubric)
                               : null,
-                          child: const Text('Editar rubro'),
+                          child: Text(tr("Edit category")),
                         ),
                         TextButton(
                           onPressed: editable
-                              ? () =>
-                                    _remove(context, 'rubrics', rubric, 'rubro')
+                              ? () => _remove(
+                                  context,
+                                  'rubrics',
+                                  rubric,
+                                  tr("category"),
+                                )
                               : null,
-                          child: const Text('Eliminar rubro'),
+                          child: Text(tr("Delete category")),
                         ),
                       ],
                     ),
@@ -549,13 +569,13 @@ class _ProgressCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final parts = [
-      (progress.earned, deepTeal, 'Ganado'),
-      (progress.lost, teal, 'Perdido'),
-      (progress.pending, subtleBorder, 'Pendiente'),
+      (progress.earned, deepTeal, tr("Earned")),
+      (progress.lost, teal, tr("Lost")),
+      (progress.pending, subtleBorder, tr("Pending")),
     ];
     final requiredAverage = progress.requiredAverage;
     return Section(
-      title: 'Progreso del curso',
+      title: tr("Course progress"),
       children: [
         SizedBox(
           height: 132,
@@ -601,14 +621,18 @@ class _ProgressCard extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 10),
-        Text('Nota acumulada: ${numeric(progress.earned)} / 100'),
-        Text('Peso evaluado: ${numeric(progress.evaluated)} %'),
-        Text('Puntos para aprobar: ${numeric(progress.needed)}'),
+        Text(tr("Accumulated grade: {0} / 100", [numeric(progress.earned)])),
+        Text(tr("Graded weight: {0}%", [numeric(progress.evaluated)])),
+        Text(tr("Points needed to pass: {0}", [numeric(progress.needed)])),
         Text(
-          'Promedio mínimo restante: ${requiredAverage == null ? 'Sin peso restante' : '${numeric(requiredAverage)} / 100'}',
+          tr("Minimum average on remaining work: {0}", [
+            requiredAverage == null
+                ? tr("No remaining weight")
+                : '${numeric(requiredAverage)} / 100',
+          ]),
         ),
         if (requiredAverage != null && requiredAverage > 100 + 1e-9)
-          const Text('La aprobación requiere más de 100 en el peso restante.'),
+          Text(tr("Passing requires more than 100 on the remaining work.")),
       ],
     );
   }

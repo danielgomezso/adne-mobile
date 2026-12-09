@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 const deepTeal = Color(0xFF033E44);
 const teal = Color(0xFF09B5C8);
@@ -9,35 +8,56 @@ const subtleBorder = Color(0xFFE1F3F5);
 const imagotype = 'assets/brand/adne-imagotipo.png';
 const logotype = 'assets/brand/adne-logotipo.png';
 
-ThemeData brandTheme() {
-  GoogleFonts.config.allowRuntimeFetching = false;
-  const colors = ColorScheme.light(
-    primary: deepTeal,
-    onPrimary: Colors.white,
-    secondary: teal,
-    onSecondary: deepTeal,
-    tertiary: cyan,
-    onTertiary: deepTeal,
-    surface: Colors.white,
-    onSurface: deepTeal,
-    onSurfaceVariant: deepTeal,
-    surfaceContainerHighest: mutedSurface,
-    outline: deepTeal,
-    outlineVariant: subtleBorder,
+ThemeData brandTheme({bool dark = false}) {
+  const darkBackground = Color(0xFF061F23);
+  const darkSurface = Color(0xFF0C2C31);
+  const darkBorder = Color(0xFF719298);
+  final colors = dark
+      ? const ColorScheme.dark(
+          primary: cyan,
+          onPrimary: deepTeal,
+          secondary: teal,
+          onSecondary: deepTeal,
+          tertiary: cyan,
+          onTertiary: deepTeal,
+          surface: darkSurface,
+          onSurface: Colors.white,
+          onSurfaceVariant: subtleBorder,
+          surfaceContainerHighest: deepTeal,
+          outline: darkBorder,
+          outlineVariant: darkBorder,
+        )
+      : const ColorScheme.light(
+          primary: deepTeal,
+          onPrimary: Colors.white,
+          secondary: teal,
+          onSecondary: deepTeal,
+          tertiary: cyan,
+          onTertiary: deepTeal,
+          surface: Colors.white,
+          onSurface: deepTeal,
+          onSurfaceVariant: deepTeal,
+          surfaceContainerHighest: mutedSurface,
+          outline: deepTeal,
+          outlineVariant: subtleBorder,
+        );
+  final base = ThemeData(
+    useMaterial3: true,
+    colorScheme: colors,
+    fontFamily: 'Rubik',
+    fontFamilyFallback: const ['Noto Sans SC'],
   );
-  final base = ThemeData(useMaterial3: true, colorScheme: colors);
   TextStyle style(
     TextStyle? baseStyle, [
     FontWeight weight = FontWeight.w400,
-  ]) => GoogleFonts.rubik(
-    textStyle: baseStyle,
-    color: deepTeal,
+  ]) => (baseStyle ?? const TextStyle()).copyWith(
+    color: colors.onSurface,
     fontWeight: weight,
     fontFeatures: const [FontFeature.tabularFigures()],
   );
   final text = base.textTheme;
   return base.copyWith(
-    scaffoldBackgroundColor: mutedSurface,
+    scaffoldBackgroundColor: dark ? darkBackground : mutedSurface,
     textTheme: TextTheme(
       displayLarge: style(text.displayLarge, FontWeight.w700),
       displayMedium: style(text.displayMedium, FontWeight.w700),
@@ -55,13 +75,13 @@ ThemeData brandTheme() {
       labelMedium: style(text.labelMedium, FontWeight.w500),
       labelSmall: style(text.labelSmall, FontWeight.w500),
     ),
-    appBarTheme: const AppBarTheme(
-      backgroundColor: mutedSurface,
-      foregroundColor: deepTeal,
+    appBarTheme: AppBarTheme(
+      backgroundColor: dark ? darkBackground : mutedSurface,
+      foregroundColor: colors.onSurface,
     ),
-    navigationBarTheme: const NavigationBarThemeData(
-      backgroundColor: Colors.white,
-      indicatorColor: subtleBorder,
+    navigationBarTheme: NavigationBarThemeData(
+      backgroundColor: colors.surface,
+      indicatorColor: dark ? deepTeal : subtleBorder,
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
@@ -78,15 +98,15 @@ ThemeData brandTheme() {
       ),
     ),
     cardTheme: CardThemeData(
-      color: Colors.white,
+      color: colors.surface,
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: subtleBorder),
+        side: BorderSide(color: colors.outlineVariant),
       ),
     ),
     dialogTheme: DialogThemeData(
-      backgroundColor: Colors.white,
+      backgroundColor: colors.surface,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     ),
     inputDecorationTheme: InputDecorationTheme(

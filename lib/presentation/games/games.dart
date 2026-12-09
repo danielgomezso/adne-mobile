@@ -1,103 +1,24 @@
+import '../../core/localization.dart';
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:typed_data';
 
-import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/brand.dart';
+import '../../core/local_audio.dart';
 import '../../data/app_state.dart';
 import '../../domain/line_game.dart';
 import '../common.dart';
 
 enum GameKind {
   runner('Dino Runner', Icons.directions_run),
-  ticTacToe('Gato (3 en Raya)', Icons.grid_3x3),
-  connectFour('4 en Raya', Icons.grid_on);
+  ticTacToe('Tic-tac-toe', Icons.grid_3x3),
+  connectFour('Connect Four', Icons.grid_on);
 
-  const GameKind(this.label, this.icon);
-  final String label;
+  const GameKind(this.message, this.icon);
+  final String message;
+  String get label => tr(message);
   final IconData icon;
-}
-
-enum _Tone { jump, milestone, win, loss, draw }
-
-class _Sound {
-  _Sound(this.state);
-  final AppState state;
-  final _audio = AudioPlayer();
-  final _clips = <_Tone, Uint8List>{};
-
-  void play(_Tone tone) {
-    if (state.muted) return;
-    unawaited(_play(tone));
-  }
-
-  Future<void> _play(_Tone tone) async {
-    try {
-      final bytes = _clips.putIfAbsent(
-        tone,
-        () => _wav(switch (tone) {
-          _Tone.jump => [420, 570],
-          _Tone.milestone => [620, 780, 980],
-          _Tone.win => [520, 660, 790, 1040],
-          _Tone.loss => [380, 280, 160],
-          _Tone.draw => [440, 370, 440],
-        }),
-      );
-      await _audio.stop();
-      await _audio.play(BytesSource(bytes, mimeType: 'audio/wav'));
-    } catch (_) {
-      // Games remain playable if audio output is unavailable.
-    }
-  }
-
-  Uint8List _wav(List<int> frequencies) {
-    const sampleRate = 16000;
-    const samplesPerNote = 1280;
-    final length = frequencies.length * samplesPerNote;
-    final data = ByteData(44 + length * 2);
-    void ascii(int offset, String value) {
-      for (var i = 0; i < value.length; i++) {
-        data.setUint8(offset + i, value.codeUnitAt(i));
-      }
-    }
-
-    void size32(int offset, int value) =>
-        data.setUint32(offset, value, Endian.little);
-    void size16(int offset, int value) =>
-        data.setUint16(offset, value, Endian.little);
-    ascii(0, 'RIFF');
-    size32(4, length * 2 + 36);
-    ascii(8, 'WAVEfmt ');
-    size32(16, 16);
-    size16(20, 1);
-    size16(22, 1);
-    size32(24, sampleRate);
-    size32(28, sampleRate * 2);
-    size16(32, 2);
-    size16(34, 16);
-    ascii(36, 'data');
-    size32(40, length * 2);
-    for (var sample = 0; sample < length; sample++) {
-      final note = sample ~/ samplesPerNote;
-      final position = sample % samplesPerNote;
-      final envelope = math
-          .min(position / 100, (samplesPerNote - position) / 250)
-          .clamp(0.0, 1.0);
-      final wave = math.sin(
-        2 * math.pi * frequencies[note] * position / sampleRate,
-      );
-      data.setInt16(
-        44 + sample * 2,
-        (wave * envelope * 5200).round(),
-        Endian.little,
-      );
-    }
-    return data.buffer.asUint8List();
-  }
-
-  void dispose() => unawaited(_audio.dispose());
 }
 
 class GameScreen extends StatefulWidget {
@@ -110,7 +31,7 @@ class GameScreen extends StatefulWidget {
 }
 
 class _GameScreenState extends State<GameScreen> {
-  late final _Sound sound = _Sound(widget.state);
+  late final LocalAudio sound = LocalAudio(widget.state);
 
   @override
   void dispose() {
@@ -135,7 +56,7 @@ class _GameScreenState extends State<GameScreen> {
 class _Board extends StatefulWidget {
   const _Board(this.connect, this.sound);
   final bool connect;
-  final _Sound sound;
+  final LocalAudio sound;
 
   @override
   State<_Board> createState() => _BoardState();
@@ -175,15 +96,15 @@ class _BoardState extends State<_Board> with SingleTickerProviderStateMixin {
     }
     if (game.finished) {
       wins[game.winner]++;
-      widget.sound.play(game.tied ? _Tone.draw : _Tone.win);
+      widget.sound.play(game.tied ? AudioCue.draw : AudioCue.win);
     } else {
-      widget.sound.play(_Tone.jump);
+      widget.sound.play(AudioCue.jump);
     }
     setState(() {});
   }
 
   String _player(int player) =>
-      widget.connect ? 'Jugador $player' : (player == 1 ? 'X' : 'O');
+      widget.connect ? tr("Player {0}", [player]) : (player == 1 ? 'X' : 'O');
 
   @override
   void dispose() {
@@ -196,14 +117,19 @@ class _BoardState extends State<_Board> with SingleTickerProviderStateMixin {
     children: [
       Section(
         title: dropping
-            ? 'Ficha en movimiento'
+            ? tr("Piece in motion")
             : game.tied
-            ? 'Empate'
+            ? tr("Draw")
             : game.winner != 0
-            ? 'Ganó ${_player(game.winner)}'
-            : 'Turno de ${_player(game.player)}',
-        subtitle:
-            '${_player(1)}: ${wins[1]} · ${_player(2)}: ${wins[2]} · Empates: ${wins[0]}',
+            ? tr("{0} wins", [_player(game.winner)])
+            : tr("{0}’s turn", [_player(game.player)]),
+        subtitle: tr("{0}: {1} · {2}: {3} · Draws: {4}", [
+          _player(1),
+          wins[1],
+          _player(2),
+          wins[2],
+          wins[0],
+        ]),
         children: [
           LayoutBuilder(
             builder: (context, constraints) {
@@ -233,15 +159,13 @@ class _BoardState extends State<_Board> with SingleTickerProviderStateMixin {
           ),
           const SizedBox(height: 12),
           if (widget.connect)
-            const Text(
-              'Toca cualquier casilla de una columna para soltar la ficha.',
-            ),
+            Text(tr("Tap any cell in a column to drop a piece.")),
           const SizedBox(height: 8),
           FilledButton(
             onPressed: dropping
                 ? null
                 : () => setState(() => game = _newGame()),
-            child: const Text('Nueva partida'),
+            child: Text(tr("New game")),
           ),
         ],
       ),
@@ -278,8 +202,11 @@ class _BoardState extends State<_Board> with SingleTickerProviderStateMixin {
     );
     return Semantics(
       button: true,
-      label:
-          'Fila ${row + 1}, columna ${column + 1}, ${player == 0 ? 'vacía' : _player(player)}',
+      label: tr("Row {0}, column {1}, {2}", [
+        row + 1,
+        column + 1,
+        player == 0 ? tr("empty") : _player(player),
+      ]),
       child: ExcludeSemantics(
         child: InkWell(
           onTap: () => _play(index),
@@ -310,7 +237,7 @@ class _BoardState extends State<_Board> with SingleTickerProviderStateMixin {
 class _Runner extends StatefulWidget {
   const _Runner(this.state, this.sound);
   final AppState state;
-  final _Sound sound;
+  final LocalAudio sound;
 
   @override
   State<_Runner> createState() => _RunnerState();
@@ -358,7 +285,7 @@ class _RunnerState extends State<_Runner> with SingleTickerProviderStateMixin {
     if (!running || elevation > 0) return;
     elevation = 0.01;
     verticalSpeed = 325;
-    widget.sound.play(_Tone.jump);
+    widget.sound.play(AudioCue.jump);
   }
 
   void _frame() {
@@ -381,13 +308,13 @@ class _RunnerState extends State<_Runner> with SingleTickerProviderStateMixin {
       running = false;
       lost = true;
       clock.stop();
-      widget.sound.play(_Tone.loss);
+      widget.sound.play(AudioCue.loss);
       if (score > best) {
         best = score;
         unawaited(widget.state.saveRunnerBest(best));
       }
     } else if (score ~/ 50 > lastScore ~/ 50) {
-      widget.sound.play(_Tone.milestone);
+      widget.sound.play(AudioCue.milestone);
     }
     setState(() {});
   }
@@ -403,10 +330,10 @@ class _RunnerState extends State<_Runner> with SingleTickerProviderStateMixin {
     children: [
       Section(
         title: 'Dino Runner',
-        subtitle: 'Puntos: $score · HI: $best',
+        subtitle: tr("Score: {0} · Best: {1}", [score, best]),
         children: [
           Semantics(
-            label: 'Pista de Dino Runner',
+            label: tr("Dino Runner track"),
             child: GestureDetector(
               onTap: _jump,
               child: AspectRatio(
@@ -423,15 +350,13 @@ class _RunnerState extends State<_Runner> with SingleTickerProviderStateMixin {
             ),
           ),
           const SizedBox(height: 12),
-          if (lost) const Text('Fin del intento.'),
-          const Text(
-            'Toca la pista o el botón Saltar para esquivar los obstáculos.',
-          ),
+          if (lost) Text(tr("Game over.")),
+          Text(tr("Tap the track or Jump to avoid obstacles.")),
           const SizedBox(height: 12),
           if (running)
-            FilledButton(onPressed: _jump, child: const Text('Saltar'))
+            FilledButton(onPressed: _jump, child: Text(tr("Jump")))
           else
-            FilledButton(onPressed: _start, child: const Text('Iniciar')),
+            FilledButton(onPressed: _start, child: Text(tr("Start"))),
         ],
       ),
     ],
@@ -478,32 +403,12 @@ class _TrailPainter extends CustomPainter {
       );
     }
     final top = 102 - elevation;
-    paint.color = deepTeal;
-    final tail = Path()
-      ..moveTo(58, top + 20)
-      ..lineTo(43, top + 15)
-      ..lineTo(55, top + 27)
-      ..close();
-    canvas.drawPath(tail, paint);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(54, top + 13, 24, 17),
-        const Radius.circular(7),
-      ),
-      paint,
+    drawDinosaur(
+      canvas,
+      top: top,
+      stride: math.sin(distance * math.pi / 4) * 3,
+      accent: cyan,
     );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(68, top, 20, 20),
-        const Radius.circular(5),
-      ),
-      paint,
-    );
-    final stride = ((distance / 2).floor().isEven ? 1 : -1) * 3.0;
-    canvas.drawRect(Rect.fromLTWH(58 + stride, top + 28, 5, 6), paint);
-    canvas.drawRect(Rect.fromLTWH(71 - stride, top + 28, 5, 6), paint);
-    paint.color = cyan;
-    canvas.drawCircle(Offset(81, top + 7), 2, paint);
     paint.color = deepTeal;
     canvas.drawRRect(
       RRect.fromRectAndRadius(
@@ -526,4 +431,38 @@ class _TrailPainter extends CustomPainter {
       oldDelegate.distance != distance ||
       oldDelegate.obstacle != obstacle ||
       oldDelegate.obstacleHeight != obstacleHeight;
+}
+
+void drawDinosaur(
+  Canvas canvas, {
+  required double top,
+  required double stride,
+  required Color accent,
+}) {
+  final paint = Paint();
+  paint.color = deepTeal;
+  final tail = Path()
+    ..moveTo(58, top + 20)
+    ..lineTo(43, top + 15)
+    ..lineTo(55, top + 27)
+    ..close();
+  canvas.drawPath(tail, paint);
+  canvas.drawRRect(
+    RRect.fromRectAndRadius(
+      Rect.fromLTWH(54, top + 13, 24, 17),
+      const Radius.circular(7),
+    ),
+    paint,
+  );
+  canvas.drawRRect(
+    RRect.fromRectAndRadius(
+      Rect.fromLTWH(68, top, 20, 20),
+      const Radius.circular(5),
+    ),
+    paint,
+  );
+  canvas.drawRect(Rect.fromLTWH(58 + stride, top + 28, 5, 6), paint);
+  canvas.drawRect(Rect.fromLTWH(71 - stride, top + 28, 5, 6), paint);
+  paint.color = accent;
+  canvas.drawCircle(Offset(81, top + 7), 2, paint);
 }

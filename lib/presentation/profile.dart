@@ -1,3 +1,4 @@
+import '../core/localization.dart';
 import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
@@ -20,33 +21,29 @@ class ProfileScreen extends StatelessWidget {
       text: profile.string('student_number'),
     );
     final email = TextEditingController(text: profile.string('email'));
-    final identity = TextEditingController(
-      text: profile.string('identity_number'),
-    );
     final grade = TextEditingController(
       text: numeric(profile.number('passing_grade')),
     );
     await editForm(
       context,
-      title: 'Datos del estudiante',
-      controllers: [name, studentNumber, email, identity, grade],
+      title: tr("Student details"),
+      controllers: [name, studentNumber, email, grade],
       fields: (_) => [
-        FormFieldText(name, 'Nombre completo', required: true),
-        FormFieldText(studentNumber, 'Carné universitario'),
+        FormFieldText(name, tr("Full name"), required: true),
+        FormFieldText(studentNumber, tr("Student ID / National ID")),
         FormFieldText(
           email,
-          'Correo electrónico',
+          tr("Email"),
           keyboard: TextInputType.emailAddress,
           validator: (value) =>
               value.isEmpty ||
                   RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(value)
               ? null
-              : 'Ingresa un correo válido.',
+              : tr("Enter a valid email address."),
         ),
-        FormFieldText(identity, 'Cédula (opcional)'),
         FormFieldText(
           grade,
-          'Nota mínima de aprobación',
+          tr("Minimum passing grade"),
           keyboard: decimalKeyboard,
           validator: numberRange,
         ),
@@ -56,7 +53,6 @@ class ProfileScreen extends StatelessWidget {
           'full_name': name.text.trim(),
           'student_number': studentNumber.text.trim(),
           'email': email.text.trim(),
-          'identity_number': identity.text.trim(),
           'passing_grade': parseNumber(grade.text)!,
         }, id: 1),
       ),
@@ -67,18 +63,18 @@ class ProfileScreen extends StatelessWidget {
     final share = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Exportar respaldo'),
-        content: const Text(
-          'El archivo JSON contiene tus datos personales y académicos.',
+        title: Text(tr("Export backup")),
+        content: Text(
+          tr("The JSON file contains your personal and academic data."),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Guardar archivo'),
+            child: Text(tr("Save file")),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Compartir'),
+            child: Text(tr("Share")),
           ),
         ],
       ),
@@ -86,7 +82,7 @@ class ProfileScreen extends StatelessWidget {
     if (share == null) return;
     await state.run(() async {
       final bytes = utf8.encode(await state.store.exportBackup());
-      final name = 'ADNE-respaldo-${dayKey(DateTime.now())}.json';
+      final name = 'ADNE-backup-${dayKey(DateTime.now())}.json';
       if (share) {
         await SharePlus.instance.share(
           ShareParams(
@@ -104,15 +100,15 @@ class ProfileScreen extends StatelessWidget {
           allowedExtensions: ['json'],
         );
       }
-    }, changed: false);
+    });
   }
 
   Future<void> _import(BuildContext context) async {
     if (!await confirm(
       context,
-      'Importar respaldo',
-      'El respaldo reemplazará los datos de este teléfono.',
-      'Elegir archivo',
+      tr("Import backup"),
+      tr("The backup will replace the data on this phone."),
+      tr("Choose file"),
     )) {
       return;
     }
@@ -125,107 +121,46 @@ class ProfileScreen extends StatelessWidget {
       if (files == null) return;
       final bytes = files.files.single.bytes;
       if (bytes == null) {
-        throw const FormatException('No se pudo leer el archivo.');
+        throw FormatException(tr("Could not read the file."));
       }
       await state.importFile(utf8.decode(bytes));
-    }, changed: false);
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final profile = state.profile!;
     final enabled = !state.busy;
-    final linkedEmail = state.setting('drive_email');
     return ScreenList(
       children: [
         Section(
           title: profile.string('full_name'),
-          subtitle: 'Datos del estudiante',
+          subtitle: tr("Student details"),
           children: [
             if (profile.string('student_number').isNotEmpty)
-              Text('Carné · ${profile.string('student_number')}'),
+              Text(
+                tr("Student ID / National ID · {0}", [
+                  profile.string('student_number'),
+                ]),
+              ),
             if (profile.string('email').isNotEmpty)
               Text(profile.string('email')),
-            if (profile.string('identity_number').isNotEmpty)
-              Text('Cédula · ${profile.string('identity_number')}'),
             Text(
-              'Nota mínima de aprobación · ${numeric(profile.number('passing_grade'))}/100',
+              tr("Minimum passing grade · {0}/100", [
+                numeric(profile.number('passing_grade')),
+              ]),
             ),
             const SizedBox(height: 10),
             OutlinedButton.icon(
               onPressed: enabled ? () => _edit(context, profile) : null,
               icon: const Icon(Icons.edit_outlined),
-              label: const Text('Editar perfil'),
+              label: Text(tr("Edit profile")),
             ),
           ],
         ),
         Section(
-          title: 'Respaldo y sincronización',
-          subtitle: state.linked
-              ? linkedEmail
-              : 'Modo invitado · datos guardados en el teléfono',
+          title: tr("Local backup"),
           children: [
-            if (!state.linked)
-              FilledButton.icon(
-                onPressed: enabled ? state.connect : null,
-                icon: const Icon(Icons.cloud_outlined),
-                label: const Text('Conectar cuenta de Google'),
-              ),
-            if (state.linked) ...[
-              Text('Último respaldo · ${state.lastBackupLabel}'),
-              if (state.setting('drive_conflict') == '1')
-                const Text(
-                  'Elige qué copia conservar antes de reanudar el respaldo automático.',
-                ),
-              if (state.drive.account == null)
-                TextButton(
-                  onPressed: enabled ? state.connect : null,
-                  child: const Text('Volver a conectar Google'),
-                ),
-              Wrap(
-                spacing: 8,
-                children: [
-                  OutlinedButton(
-                    onPressed: !enabled
-                        ? null
-                        : () async {
-                            if (state.setting('drive_conflict') == '1' &&
-                                !await confirm(
-                                  context,
-                                  'Reemplazar respaldo de Drive',
-                                  'Se subirá la copia de este teléfono.',
-                                  'Sincronizar',
-                                )) {
-                              return;
-                            }
-                            await state.sync();
-                          },
-                    child: const Text('Sincronizar ahora'),
-                  ),
-                  OutlinedButton(
-                    onPressed: !enabled
-                        ? null
-                        : () async {
-                            if (await confirm(
-                              context,
-                              'Restaurar desde Drive',
-                              'Se reemplazarán los datos de este teléfono.',
-                              'Restaurar',
-                            )) {
-                              await state.restoreDrive();
-                            }
-                          },
-                    child: const Text('Restaurar desde Drive'),
-                  ),
-                  TextButton(
-                    onPressed: enabled
-                        ? () => state.run(state.disconnect, changed: false)
-                        : null,
-                    child: const Text('Desvincular cuenta'),
-                  ),
-                ],
-              ),
-            ],
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
@@ -234,20 +169,20 @@ class ProfileScreen extends StatelessWidget {
                 OutlinedButton.icon(
                   onPressed: enabled ? () => _export(context) : null,
                   icon: const Icon(Icons.upload_file),
-                  label: const Text('Exportar respaldo'),
+                  label: Text(tr("Export backup")),
                 ),
                 OutlinedButton.icon(
                   onPressed: enabled ? () => _import(context) : null,
                   icon: const Icon(Icons.download),
-                  label: const Text('Importar respaldo'),
+                  label: Text(tr("Import backup")),
                 ),
               ],
             ),
           ],
         ),
         Section(
-          title: 'Pausa Activa',
-          subtitle: '¿Estresado por las evaluaciones? Tómate un respiro',
+          title: tr("Active break"),
+          subtitle: tr("Stressed about evaluations? Take a breather."),
           children: [
             OutlinedButton.icon(
               onPressed: enabled
@@ -259,7 +194,7 @@ class ProfileScreen extends StatelessWidget {
                     )
                   : null,
               icon: Icon(state.muted ? Icons.volume_off : Icons.volume_up),
-              label: Text(state.muted ? 'Activar sonido' : 'Silenciar sonido'),
+              label: Text(state.muted ? tr("Unmute") : tr("Mute")),
             ),
             for (final game in GameKind.values)
               ListTile(
@@ -275,7 +210,7 @@ class ProfileScreen extends StatelessWidget {
           ],
         ),
         Section(
-          title: 'Datos de la cuenta',
+          title: tr("Local data"),
           children: [
             OutlinedButton.icon(
               onPressed: !enabled
@@ -283,15 +218,17 @@ class ProfileScreen extends StatelessWidget {
                   : () async {
                       if (await confirm(
                         context,
-                        'Reiniciar datos',
-                        'Se borrarán el perfil y todos los datos académicos de este teléfono. Volverás a la bienvenida.',
-                        'Borrar datos locales',
+                        tr("Reset data"),
+                        tr(
+                          "Your profile and all academic data on this phone will be erased. You will return to the welcome screen.",
+                        ),
+                        tr("Erase local data"),
                       )) {
-                        await state.run(state.reset, changed: false);
+                        await state.run(state.reset);
                       }
                     },
               icon: const Icon(Icons.delete_outline),
-              label: const Text('Reiniciar datos'),
+              label: Text(tr("Reset data")),
             ),
           ],
         ),

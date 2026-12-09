@@ -52,7 +52,6 @@ app.*.map.json
 *.jks
 *.keystore
 key.properties
-google-services.json
 .artifacts/
 /android/build/
 **/.kotlin/

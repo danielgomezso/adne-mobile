@@ -3,11 +3,14 @@ import 'package:intl/intl.dart';
 
 import '../../core/brand.dart';
 import '../../core/formatting.dart';
+import '../../core/localization.dart';
 import '../../data/app_state.dart';
 import '../../data/local_store.dart';
+import '../../domain/costa_rican_holidays.dart';
 import '../common.dart';
 import '../reports.dart';
 import 'courses.dart';
+import 'focus_timer.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen(this.state, {super.key, required this.onStudies});
@@ -23,6 +26,41 @@ class _DashboardScreenState extends State<DashboardScreen> {
   DateTime month = DateUtils.dateOnly(DateTime.now());
   int? cycleId;
   AppState get state => widget.state;
+
+  Future<void> _archive(RowData cycle) async {
+    if (!await confirm(
+      context,
+      tr('Archive term'),
+      tr('Courses will remain available in the read-only history.'),
+      tr('Archive'),
+    )) {
+      return;
+    }
+    try {
+      await state.save(() async {
+        await state.store.write('academic_cycles', {
+          'archived': 1,
+        }, id: cycle.id);
+        await state.refreshReminders();
+      });
+    } on FormatException catch (error) {
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(tr('Could not archive term')),
+          scrollable: true,
+          content: Text(error.message),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(tr('Close')),
+            ),
+          ],
+        ),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -58,6 +96,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
       byDate.putIfAbsent(evaluation.string('date'), () => []).add(evaluation);
     }
     final selectedEvaluations = byDate[dayKey(selected)] ?? const [];
+    final selectedHolidays =
+        costaRicanHolidays(selected.year)[selected] ?? const [];
     final start = cycle?.date('start_date');
     final end = cycle?.date('end_date');
     return ScreenList(
@@ -68,7 +108,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Hola, ${state.profile!.string('full_name')}',
+                tr("Hello, {0}", [state.profile!.string('full_name')]),
                 style: Theme.of(context).textTheme.headlineSmall,
               ),
               const SizedBox(height: 4),
@@ -78,7 +118,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ),
         if (cycle != null && end != null && !today.isBefore(end))
           Section(
-            title: 'Cierre de ciclo',
+            title: tr("Term closure"),
             subtitle: cycle.string('name'),
             children: [
               Wrap(
@@ -88,52 +128,34 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   FilledButton.icon(
                     onPressed: state.busy
                         ? null
-                        : () => state.run(
-                            () => Reports.shareCycle(state, cycle),
-                            changed: false,
-                          ),
+                        : () =>
+                              state.run(() => Reports.shareCycle(state, cycle)),
                     icon: const Icon(Icons.picture_as_pdf_outlined),
-                    label: const Text('Compartir reporte semestral'),
+                    label: Text(tr("Share term report")),
                   ),
                   OutlinedButton.icon(
-                    onPressed: state.busy
-                        ? null
-                        : () async {
-                            if (await confirm(
-                              context,
-                              'Archivar ciclo',
-                              'Los cursos quedarán disponibles en el historial de solo lectura.',
-                              'Archivar',
-                            )) {
-                              await state.run(() async {
-                                await state.store.write('academic_cycles', {
-                                  'archived': 1,
-                                }, id: cycle.id);
-                                await state.refreshReminders();
-                              });
-                            }
-                          },
+                    onPressed: state.busy ? null : () => _archive(cycle),
                     icon: const Icon(Icons.archive_outlined),
-                    label: const Text('Archivar ciclo'),
+                    label: Text(tr("Archive term")),
                   ),
                 ],
               ),
             ],
           ),
         Section(
-          title: 'Calendario académico',
+          title: tr("Academic calendar"),
           children: [
             if (cycle == null)
               TextButton(
                 onPressed: widget.onStudies,
-                child: const Text('Configurar ciclo lectivo'),
+                child: Text(tr("Set up an academic term")),
               ),
             if (cycle != null)
               DropdownButtonFormField<int>(
                 key: ValueKey(cycle.id),
                 initialValue: cycle.id,
                 isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Ciclo lectivo'),
+                decoration: InputDecoration(labelText: tr("Academic term")),
                 items: cycles
                     .map(
                       (row) => DropdownMenuItem(
@@ -164,7 +186,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             Row(
               children: [
                 IconButton(
-                  tooltip: 'Mes anterior',
+                  tooltip: tr("Previous month"),
                   onPressed: () => setState(
                     () => month = DateTime(month.year, month.month - 1),
                   ),
@@ -172,12 +194,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ),
                 Expanded(
                   child: Text(
-                    DateFormat.yMMMM('es_CR').format(month),
+                    DateFormat.yMMMM().format(month),
                     textAlign: TextAlign.center,
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Mes siguiente',
+                  tooltip: tr("Next month"),
                   onPressed: () => setState(
                     () => month = DateTime(month.year, month.month + 1),
                   ),
@@ -191,20 +213,62 @@ class _DashboardScreenState extends State<DashboardScreen> {
               selected: selected,
               start: start,
               end: end,
+              holidays: costaRicanHolidays(month.year),
               eventDays: byDate.keys.toSet(),
               select: (date) => setState(() => selected = date),
             ),
             const SizedBox(height: 12),
-            const Text('• Evaluación   ·   Borde: inicio o fin del ciclo'),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                tr('Calendar legend'),
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 12,
+              runSpacing: 6,
+              children: [
+                for (final marker in _Marker.values)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      marker.iconFor(Theme.of(context).colorScheme, 14),
+                      const SizedBox(width: 4),
+                      Text(marker.label),
+                    ],
+                  ),
+              ],
+            ),
           ],
         ),
         Section(
           title: readableDate(selected),
           children: [
-            if (selectedEvaluations.isEmpty)
-              const EmptyMessage(
+            for (final holiday in selectedHolidays)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.flag_outlined),
+                title: Text(_holidayName(holiday)),
+              ),
+            for (final (date, label) in [
+              (start, 'Term starts'),
+              (end, 'Term ends'),
+            ])
+              if (DateUtils.isSameDay(date, selected))
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.date_range),
+                  title: Text(tr(label)),
+                ),
+            if (selectedHolidays.isEmpty &&
+                !DateUtils.isSameDay(start, selected) &&
+                !DateUtils.isSameDay(end, selected) &&
+                selectedEvaluations.isEmpty)
+              EmptyMessage(
                 Icons.event_available_outlined,
-                'Sin evaluaciones programadas.',
+                tr("No scheduled evaluations."),
               ),
             for (final evaluation in selectedEvaluations)
               ListTile(
@@ -229,6 +293,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
           ],
         ),
+        FocusTimer(state),
       ],
     );
   }
@@ -242,6 +307,7 @@ class _Calendar extends StatelessWidget {
     required this.start,
     required this.end,
     required this.eventDays,
+    required this.holidays,
     required this.select,
   });
   final DateTime month;
@@ -250,6 +316,7 @@ class _Calendar extends StatelessWidget {
   final DateTime? start;
   final DateTime? end;
   final Set<String> eventDays;
+  final Map<DateTime, List<CostaRicanHoliday>> holidays;
   final ValueChanged<DateTime> select;
 
   @override
@@ -261,11 +328,16 @@ class _Calendar extends StatelessWidget {
       children: [
         Row(
           children: [
-            for (final label in ['L', 'M', 'M', 'J', 'V', 'S', 'D'])
+            for (final day in List.generate(
+              7,
+              (index) => DateTime(2024, 1, 1 + index),
+            ))
               Expanded(
                 child: Center(
                   child: Text(
-                    label,
+                    DateFormat.E().format(day),
+                    maxLines: 1,
+                    overflow: TextOverflow.clip,
                     style: Theme.of(context).textTheme.labelMedium,
                   ),
                 ),
@@ -293,16 +365,23 @@ class _Calendar extends StatelessWidget {
     final isStart = DateUtils.isSameDay(start, date);
     final isEnd = DateUtils.isSameDay(end, date);
     final hasEvent = eventDays.contains(dayKey(date));
-    final foreground = isSelected ? Colors.white : deepTeal;
+    final dayHolidays = holidays[date] ?? const [];
+    final colors = Theme.of(context).colorScheme;
+    final markers = [
+      if (isStart || isEnd) _Marker.term,
+      if (dayHolidays.isNotEmpty) _Marker.holiday,
+      if (hasEvent) _Marker.evaluation,
+    ];
     return Semantics(
       button: true,
       selected: isSelected,
       label: [
         readableDate(date),
-        if (isToday) 'Hoy',
-        if (isStart) 'Inicio de ciclo',
-        if (isEnd) 'Fin de ciclo',
-        if (hasEvent) 'Evaluaciones programadas',
+        if (isToday) tr("Today"),
+        if (isStart) tr("Term starts"),
+        if (isEnd) tr("Term ends"),
+        for (final holiday in dayHolidays) _holidayName(holiday),
+        if (hasEvent) tr("Scheduled evaluations"),
       ].join(', '),
       child: ExcludeSemantics(
         child: Padding(
@@ -311,16 +390,11 @@ class _Calendar extends StatelessWidget {
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(8),
               side: BorderSide(
-                color: isStart || isEnd || isToday
-                    ? deepTeal
-                    : Colors.transparent,
+                width: 2,
+                color: isToday ? colors.onSurface : Colors.transparent,
               ),
             ),
-            color: isSelected
-                ? deepTeal
-                : hasEvent
-                ? subtleBorder
-                : Colors.white,
+            color: isSelected ? colors.surfaceContainerHighest : colors.surface,
             child: InkWell(
               onTap: () => select(date),
               borderRadius: BorderRadius.circular(8),
@@ -329,13 +403,21 @@ class _Calendar extends StatelessWidget {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Text('$day', style: TextStyle(color: foreground)),
-                    if (hasEvent)
-                      Icon(
-                        Icons.circle,
-                        size: 5,
-                        color: isSelected ? cyan : deepTeal,
+                    Text(
+                      '$day',
+                      style: TextStyle(
+                        color: colors.onSurface,
+                        fontWeight: isSelected || isToday
+                            ? FontWeight.bold
+                            : FontWeight.normal,
                       ),
+                    ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        for (final marker in markers) marker.iconFor(colors, 8),
+                      ],
+                    ),
                   ],
                 ),
               ),
@@ -346,3 +428,43 @@ class _Calendar extends StatelessWidget {
     );
   }
 }
+
+enum _Marker {
+  today(Icons.radio_button_unchecked, 'Today'),
+  term(Icons.square, 'Term start / end'),
+  holiday(Icons.flag, 'Costa Rican holiday'),
+  evaluation(Icons.circle, 'Evaluation');
+
+  const _Marker(this.icon, this.message);
+  final IconData icon;
+  final String message;
+  String get label => tr(message);
+
+  Icon iconFor(ColorScheme colors, double size) => Icon(
+    icon,
+    size: size,
+    color: switch (this) {
+      today => colors.onSurface,
+      term =>
+        colors.brightness == Brightness.dark ? teal : const Color(0xFF067784),
+      holiday => colors.brightness == Brightness.dark ? cyan : deepTeal,
+      evaluation => colors.onSurface,
+    },
+  );
+}
+
+String _holidayName(CostaRicanHoliday holiday) => tr(switch (holiday) {
+  CostaRicanHoliday.newYear => "New Year's Day",
+  CostaRicanHoliday.juanSantamaria => 'Juan Santamaría Day',
+  CostaRicanHoliday.holyThursday => 'Holy Thursday',
+  CostaRicanHoliday.goodFriday => 'Good Friday',
+  CostaRicanHoliday.laborDay => 'International Workers’ Day',
+  CostaRicanHoliday.nicoyaAnnexation => 'Annexation of the Party of Nicoya',
+  CostaRicanHoliday.ourLadyOfTheAngels => 'Our Lady of the Angels Day',
+  CostaRicanHoliday.mothersDay => "Mother's Day",
+  CostaRicanHoliday.afroCostaRicanCulture =>
+    'Day of Black People and Afro-Costa Rican Culture',
+  CostaRicanHoliday.independence => 'Independence Day',
+  CostaRicanHoliday.armyAbolition => 'Army Abolition Day',
+  CostaRicanHoliday.christmas => 'Christmas Day',
+});

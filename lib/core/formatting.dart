@@ -1,17 +1,18 @@
+import 'localization.dart';
 import 'package:intl/intl.dart';
 
-String numeric(num value) => NumberFormat('0.##', 'es_CR').format(value);
-String dayKey(DateTime date) => DateFormat('yyyy-MM-dd').format(date);
-String readableDate(DateTime date) => DateFormat.yMMMd('es_CR').format(date);
+String numeric(num value) => NumberFormat('0.##').format(value);
+String dayKey(DateTime date) => DateFormat('yyyy-MM-dd', 'en').format(date);
+String readableDate(DateTime date) => DateFormat.yMMMd().format(date);
 String minuteLabel(int minute) =>
     '${(minute ~/ 60).toString().padLeft(2, '0')}:${(minute % 60).toString().padLeft(2, '0')}';
-const weekdays = [
-  'Lunes',
-  'Martes',
-  'Miércoles',
-  'Jueves',
-  'Viernes',
-  'Sábado',
+List<String> get weekdays => [
+  tr("Monday"),
+  tr("Tuesday"),
+  tr("Wednesday"),
+  tr("Thursday"),
+  tr("Friday"),
+  tr("Saturday"),
 ];
 double? parseNumber(String value) {
   final parsed = double.tryParse(value.trim().replaceAll(',', '.'));

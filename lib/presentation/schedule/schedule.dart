@@ -1,3 +1,4 @@
+import '../../core/localization.dart';
 import 'dart:ui' as ui;
 
 import 'package:file_picker/file_picker.dart';
@@ -12,8 +13,9 @@ import '../../data/local_store.dart';
 import '../common.dart';
 import '../reports.dart';
 
-const _formatNote =
-    'Este formato de horario por bloques lectivos es recomendado para la Universidad de Costa Rica (UCR).';
+String get _formatNote => tr(
+  "This class block schedule format is recommended for the University of Costa Rica (UCR).",
+);
 const _rowHeight = 54.0;
 const _dayWidth = 142.0;
 const _timeWidth = 72.0;
@@ -65,7 +67,7 @@ class ScheduleScreen extends StatelessWidget {
     );
     await editForm(
       context,
-      title: block == null ? 'Nuevo bloque' : 'Editar bloque',
+      title: block == null ? tr("New block") : tr("Edit block"),
       controllers: [name, code, room],
       fields: (update) => [
         Padding(
@@ -73,9 +75,9 @@ class ScheduleScreen extends StatelessWidget {
           child: DropdownButtonFormField<int>(
             isExpanded: true,
             initialValue: courseId ?? 0,
-            decoration: const InputDecoration(labelText: 'Curso vinculado'),
+            decoration: InputDecoration(labelText: tr("Linked course")),
             items: [
-              const DropdownMenuItem(value: 0, child: Text('Nombre libre')),
+              DropdownMenuItem(value: 0, child: Text(tr("Custom name"))),
               for (final course in active)
                 DropdownMenuItem(
                   value: course.id,
@@ -95,10 +97,10 @@ class ScheduleScreen extends StatelessWidget {
             }),
           ),
         ),
-        FormFieldText(name, 'Nombre del curso', required: true),
-        FormFieldText(code, 'Código (opcional)'),
-        FormFieldText(room, 'Aula (opcional)'),
-        const Text('Días de la semana'),
+        FormFieldText(name, tr("Course name"), required: true),
+        FormFieldText(code, tr("Code (optional)")),
+        FormFieldText(room, tr("Room (optional)")),
+        Text(tr("Days of the week")),
         Wrap(
           spacing: 6,
           runSpacing: 2,
@@ -118,8 +120,8 @@ class ScheduleScreen extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 12),
-        _TimePicker('Hora de inicio', start, false, (value) => start = value),
-        _TimePicker('Hora de fin', end, true, (value) => end = value),
+        _TimePicker(tr("Start time"), start, false, (value) => start = value),
+        _TimePicker(tr("End time"), end, true, (value) => end = value),
         DecoratedBox(
           decoration: BoxDecoration(
             color: color.toColor(),
@@ -129,25 +131,25 @@ class ScheduleScreen extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.all(8),
             child: Text(
-              'Color del bloque',
+              tr("Block color"),
               style: TextStyle(color: _contrast(color.toColor())),
             ),
           ),
         ),
         _ColorSlider(
-          'Tono',
+          tr("Hue"),
           color.hue,
           360,
           (value) => update(() => color = color.withHue(value)),
         ),
         _ColorSlider(
-          'Saturación',
+          tr("Saturation"),
           color.saturation,
           1,
           (value) => update(() => color = color.withSaturation(value)),
         ),
         _ColorSlider(
-          'Brillo',
+          tr("Brightness"),
           color.value,
           1,
           (value) => update(() => color = color.withValue(value)),
@@ -155,11 +157,11 @@ class ScheduleScreen extends StatelessWidget {
       ],
       save: () {
         if (days.isEmpty) {
-          throw const FormatException('Selecciona al menos un día.');
+          throw FormatException(tr("Select at least one day."));
         }
         if (end <= start) {
-          throw const FormatException(
-            'La hora de fin debe ser posterior a la de inicio.',
+          throw FormatException(
+            tr("The end time must be after the start time."),
           );
         }
         return state.save(
@@ -192,12 +194,12 @@ class ScheduleScreen extends StatelessWidget {
             ),
             ListTile(
               leading: const Icon(Icons.edit_outlined),
-              title: const Text('Editar bloque'),
+              title: Text(tr("Edit block")),
               onTap: () => Navigator.pop(context, 'edit'),
             ),
             ListTile(
               leading: const Icon(Icons.delete_outline),
-              title: const Text('Eliminar bloque'),
+              title: Text(tr("Delete block")),
               onTap: () => Navigator.pop(context, 'delete'),
             ),
           ],
@@ -212,9 +214,9 @@ class ScheduleScreen extends StatelessWidget {
     if (options == 'delete' &&
         await confirm(
           context,
-          'Eliminar bloque',
-          'Se quitará este bloque de todos los días seleccionados.',
-          'Eliminar',
+          tr("Delete block"),
+          tr("This block will be removed from all selected days."),
+          tr("Delete"),
         )) {
       await state.run(
         () => state.store.deleteSchedule(block.string('group_key')),
@@ -240,7 +242,7 @@ class ScheduleScreen extends StatelessWidget {
               FilledButton.icon(
                 onPressed: state.busy ? null : () => _edit(context),
                 icon: const Icon(Icons.add),
-                label: const Text('Agregar bloque'),
+                label: Text(tr("Add block")),
               ),
               OutlinedButton(
                 onPressed: state.busy
@@ -252,16 +254,15 @@ class ScheduleScreen extends StatelessWidget {
                               _ScheduleExport(profile, careers, blocks),
                         ),
                       ),
-                child: const Text('Compartir / Guardar PNG'),
+                child: Text(tr("Share / Save PNG")),
               ),
               OutlinedButton(
                 onPressed: state.busy
                     ? null
                     : () => state.run(
                         () => Reports.shareSchedule(profile, blocks, careers),
-                        changed: false,
                       ),
-                child: const Text('Exportar PDF'),
+                child: Text(tr("Export PDF")),
               ),
             ],
           ),
@@ -278,8 +279,8 @@ class ScheduleScreen extends StatelessWidget {
                   fixedTime: true,
                   onBlock: (block) => _options(context, block),
                 ),
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 10),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
                   child: Text(_formatNote),
                 ),
               ],
@@ -368,11 +369,19 @@ class _ScheduleHeader extends StatelessWidget {
               children: [
                 Text(
                   profile.string('full_name'),
-                  style: Theme.of(context).textTheme.titleMedium,
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleMedium?.copyWith(color: deepTeal),
                 ),
                 if (profile.string('student_number').isNotEmpty)
-                  Text('Carné · ${profile.string('student_number')}'),
-                if (careers.isNotEmpty) Text(careers),
+                  Text(
+                    tr("Student ID / National ID · {0}", [
+                      profile.string('student_number'),
+                    ]),
+                    style: const TextStyle(color: deepTeal),
+                  ),
+                if (careers.isNotEmpty)
+                  Text(careers, style: const TextStyle(color: deepTeal)),
               ],
             ),
           ),
@@ -392,7 +401,7 @@ class _ScheduleGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     final hours = Column(
       children: [
-        _GridCell('Hora', _timeWidth, heading: true),
+        _GridCell(tr("Time"), _timeWidth, heading: true),
         for (var hour = 7; hour <= 21; hour++)
           _GridCell(
             '${minuteLabel(hour * 60)}\n${minuteLabel(hour * 60 + 50)}',
@@ -562,7 +571,7 @@ class _ScheduleExportState extends State<_ScheduleExport> {
       final data = await image.toByteData(format: ui.ImageByteFormat.png);
       image.dispose();
       final bytes = data!.buffer.asUint8List();
-      const name = 'ADNE-horario.png';
+      const name = 'ADNE-schedule.png';
       if (share) {
         await SharePlus.instance.share(
           ShareParams(
@@ -581,7 +590,7 @@ class _ScheduleExportState extends State<_ScheduleExport> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('No se pudo exportar la imagen.')),
+          SnackBar(content: Text(tr("Could not export the image."))),
         );
       }
     } finally {
@@ -591,7 +600,7 @@ class _ScheduleExportState extends State<_ScheduleExport> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Exportar horario')),
+    appBar: AppBar(title: Text(tr("Export schedule"))),
     body: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -602,11 +611,11 @@ class _ScheduleExportState extends State<_ScheduleExport> {
             children: [
               FilledButton(
                 onPressed: busy ? null : () => _export(true),
-                child: const Text('Compartir PNG'),
+                child: Text(tr("Share PNG")),
               ),
               OutlinedButton(
                 onPressed: busy ? null : () => _export(false),
-                child: const Text('Guardar PNG'),
+                child: Text(tr("Save PNG")),
               ),
             ],
           ),
@@ -629,10 +638,6 @@ class _ScheduleExportState extends State<_ScheduleExport> {
                         children: [
                           _ScheduleHeader(widget.profile, widget.careers),
                           _ScheduleGrid(widget.blocks, fixedTime: false),
-                          const Padding(
-                            padding: EdgeInsets.only(top: 8),
-                            child: Text(_formatNote),
-                          ),
                         ],
                       ),
                     ),

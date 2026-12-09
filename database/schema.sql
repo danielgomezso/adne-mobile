@@ -3,7 +3,6 @@ CREATE TABLE student_profile (
   full_name TEXT NOT NULL CHECK (trim(full_name) <> ''),
   student_number TEXT NOT NULL DEFAULT '',
   email TEXT NOT NULL DEFAULT '',
-  identity_number TEXT NOT NULL DEFAULT '',
   passing_grade REAL NOT NULL DEFAULT 70 CHECK (passing_grade BETWEEN 0 AND 100)
 );
 
@@ -62,6 +61,13 @@ CREATE TABLE schedule_blocks (
   color INTEGER NOT NULL CHECK (color BETWEEN 4278190080 AND 4294967295),
   group_key TEXT NOT NULL,
   UNIQUE (group_key, weekday)
+);
+
+CREATE TABLE important_documents (
+  id INTEGER PRIMARY KEY,
+  title TEXT NOT NULL CHECK (trim(title) <> ''),
+  type TEXT NOT NULL CHECK (type IN ('web', 'note', 'study_plan', 'regulation', 'other')),
+  content TEXT NOT NULL DEFAULT ''
 );
 
 CREATE TABLE settings (
