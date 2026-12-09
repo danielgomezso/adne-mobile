@@ -375,6 +375,7 @@ class _Calendar extends StatelessWidget {
     return Semantics(
       button: true,
       selected: isSelected,
+      onTap: () => select(date),
       label: [
         readableDate(date),
         if (isToday) tr("Today"),
