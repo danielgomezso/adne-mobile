@@ -23,6 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+      RELEASE_CERTIFICATE_SHA256: 7c4b7e612b768528077663e8bde9d0541c56d7cc0d9100cd20d3403b9e5f5541
     steps:
       - uses: actions/checkout@v4
         with:
@@ -31,6 +32,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
+          cache-dependency-path: |
+            android/**/*.gradle.kts
+            android/gradle/wrapper/gradle-wrapper.properties
+            pubspec.lock
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.47.7'
@@ -47,11 +53,53 @@ jobs:
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
         run: |
           [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.+-][A-Za-z0-9.+-]+)?$ ]]
-          flutter build apk --release
-          cp build/app/outputs/flutter-apk/app-release.apk "ADNE-$RELEASE_TAG-android.apk"
-      - uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ env.RELEASE_TAG }}
-          files: ADNE-${{ env.RELEASE_TAG }}-android.apk
-          fail_on_unmatched_files: true
-          generate_release_notes: true
+          for attempt in 1 2 3; do
+            if flutter build apk --release; then
+              break
+            fi
+            if (( attempt == 3 )); then
+              exit 1
+            fi
+            sleep "$(( attempt * 30 ))"
+          done
+      - name: Verify and publish the APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          asset="ADNE-$RELEASE_TAG-android.apk"
+          apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
+
+          verify_apk() {
+            local certificates package
+            certificates=$("$apksigner" verify --print-certs "$1") || return 1
+            grep -Fxq "Signer #1 certificate SHA-256 digest: $RELEASE_CERTIFICATE_SHA256" <<< "$certificates" || return 1
+            package=$("${apksigner%/*}/aapt" dump badging "$1") || return 1
+            local package_line
+            package_line=$(sed -n '/^package: /p' <<< "$package")
+            [[ "$package_line" == "package: name='com.danielgomezso.adne' "* &&
+              "$package_line" == *" versionName='${RELEASE_TAG#v}' "* ]]
+          }
+
+          release=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" \
+            --jq ".[] | select(.tag_name == \"$RELEASE_TAG\")")
+          staged_asset=$(jq -r --arg name "$asset" '.assets[] | select(.name == $name) | .id' <<< "$release")
+          if [[ -n "$staged_asset" ]]; then
+            gh api -H 'Accept: application/octet-stream' \
+              "repos/$GITHUB_REPOSITORY/releases/assets/$staged_asset" > "$asset"
+            verify_apk "$asset"
+            release_id=$(jq -r .id <<< "$release")
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$release_id" \
+              -F draft=false -f make_latest=true --jq .html_url
+          else
+            cp build/app/outputs/flutter-apk/app-release.apk "$asset"
+            if ! verify_apk "$asset"; then
+              echo "::error::The runner APK does not match the release signing certificate. Stage a matching APK in the release draft or configure the Android signing secrets."
+              exit 1
+            fi
+            if [[ -n "$release" ]]; then
+              gh release upload "$RELEASE_TAG" "$asset"
+              gh release edit "$RELEASE_TAG" --draft=false --latest
+            else
+              gh release create "$RELEASE_TAG" "$asset" --verify-tag --generate-notes --latest
+            fi
+          fi
