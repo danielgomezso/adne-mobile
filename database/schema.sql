@@ -77,6 +77,14 @@ CREATE TABLE settings (
   value TEXT NOT NULL
 );
 
+CREATE TABLE non_academic_tasks (
+  id INTEGER PRIMARY KEY,
+  title TEXT NOT NULL CHECK (trim(title) <> ''),
+  description TEXT,
+  task_date TEXT NOT NULL CHECK (date(task_date, '+0 days') IS NOT NULL AND date(task_date, '+0 days') = task_date),
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) CHECK (datetime(created_at) IS NOT NULL)
+);
+
 CREATE INDEX courses_career ON courses(career_id);
 CREATE INDEX courses_cycle ON courses(cycle_id);
 CREATE INDEX rubrics_course ON rubrics(course_id);

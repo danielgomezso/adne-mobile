@@ -21,6 +21,8 @@ class LocalStore {
   LocalStore(this.database);
 
   final Database database;
+  static const schemaVersion = 4;
+  static const nonAcademicTasks = 'non_academic_tasks';
   static const tables = [
     'student_profile',
     'careers',
@@ -31,13 +33,14 @@ class LocalStore {
     'schedule_blocks',
     'important_documents',
     'settings',
+    nonAcademicTasks,
   ];
 
   static Future<LocalStore> open() async {
     final schema = await rootBundle.loadString('database/schema.sql');
     final database = await openDatabase(
       path.join(await getDatabasesPath(), 'adne.db'),
-      version: 3,
+      version: schemaVersion,
       onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
       onUpgrade: (db, oldVersion, _) async {
         if (oldVersion < 2) {
@@ -70,6 +73,17 @@ class LocalStore {
           );
           await db.execute(
             "ALTER TABLE evaluations ADD COLUMN notes TEXT NOT NULL DEFAULT ''",
+          );
+        }
+        if (oldVersion < 4) {
+          await db.execute(
+            schema
+                .split(';')
+                .firstWhere(
+                  (sql) => sql.trimLeft().startsWith(
+                    'CREATE TABLE $nonAcademicTasks',
+                  ),
+                ),
           );
         }
       },
@@ -312,18 +326,25 @@ class LocalStore {
 
   Future<String> exportBackup() async {
     final data = await readAll();
-    return jsonEncode({'format': 'adne-backup', 'version': 3, 'tables': data});
+    return jsonEncode({
+      'format': 'adne-backup',
+      'version': schemaVersion,
+      'tables': data,
+    });
   }
 
   Future<void> restore(String json) async {
     final payload = jsonDecode(json);
     if (payload is! Map<String, dynamic> ||
         payload['format'] != 'adne-backup' ||
-        ![1, 2, 3].contains(payload['version']) ||
+        payload['version'] is! int ||
+        !(payload['version'] as int >= 1 &&
+            payload['version'] as int <= schemaVersion) ||
         payload['tables'] is! Map<String, dynamic>) {
       throw FormatException(tr("Unsupported ADNE backup format."));
     }
-    final legacy = payload['version'] == 1;
+    final version = payload['version'] as int;
+    final legacy = version == 1;
     final contents = payload['tables'] as Map<String, dynamic>;
     await database.transaction((transaction) async {
       await _clear(transaction);
@@ -331,7 +352,9 @@ class LocalStore {
         final columns = (await transaction.rawQuery(
           'PRAGMA table_info($table)',
         )).map((column) => column.string('name')).toSet();
-        final rows = legacy && table == 'important_documents'
+        final rows =
+            (legacy && table == 'important_documents') ||
+                (version < 4 && table == nonAcademicTasks)
             ? const <Object?>[]
             : contents[table];
         if (rows is! List<dynamic>) {
@@ -358,6 +381,18 @@ class LocalStore {
             if ((values.containsKey('reminder_minute') &&
                     (minute is! int || minute < 0 || minute >= 1440)) ||
                 (values.containsKey('notes') && values['notes'] is! String)) {
+              throw FormatException(tr("The backup contains invalid data."));
+            }
+          }
+          if (table == nonAcademicTasks) {
+            final title = values['title'];
+            final description = values['description'];
+            if (values['id'] is! int ||
+                title is! String ||
+                title.trim().isEmpty ||
+                (description != null && description is! String) ||
+                values['task_date'] is! String ||
+                values['created_at'] is! String) {
               throw FormatException(tr("The backup contains invalid data."));
             }
           }
