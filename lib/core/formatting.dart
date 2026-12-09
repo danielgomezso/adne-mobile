@@ -4,6 +4,8 @@ import 'package:intl/intl.dart';
 String numeric(num value) => NumberFormat('0.##').format(value);
 String dayKey(DateTime date) => DateFormat('yyyy-MM-dd', 'en').format(date);
 String readableDate(DateTime date) => DateFormat.yMMMd().format(date);
+DateTime localDateAtMinute(DateTime day, int minute) =>
+    DateTime(day.year, day.month, day.day, minute ~/ 60, minute % 60);
 String minuteLabel(int minute) =>
     '${(minute ~/ 60).toString().padLeft(2, '0')}:${(minute % 60).toString().padLeft(2, '0')}';
 List<String> get weekdays => [

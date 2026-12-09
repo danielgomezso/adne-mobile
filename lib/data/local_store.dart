@@ -37,7 +37,7 @@ class LocalStore {
     final schema = await rootBundle.loadString('database/schema.sql');
     final database = await openDatabase(
       path.join(await getDatabasesPath(), 'adne.db'),
-      version: 2,
+      version: 3,
       onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
       onUpgrade: (db, oldVersion, _) async {
         if (oldVersion < 2) {
@@ -62,6 +62,15 @@ class LocalStore {
                 ),
           );
           await db.delete('settings', where: "key GLOB 'drive_*'");
+        }
+        if (oldVersion < 3) {
+          await db.execute(
+            'ALTER TABLE evaluations ADD COLUMN reminder_minute INTEGER '
+            'NOT NULL DEFAULT 480 CHECK (reminder_minute BETWEEN 0 AND 1439)',
+          );
+          await db.execute(
+            "ALTER TABLE evaluations ADD COLUMN notes TEXT NOT NULL DEFAULT ''",
+          );
         }
       },
       onCreate: (db, version) async {
@@ -303,14 +312,14 @@ class LocalStore {
 
   Future<String> exportBackup() async {
     final data = await readAll();
-    return jsonEncode({'format': 'adne-backup', 'version': 2, 'tables': data});
+    return jsonEncode({'format': 'adne-backup', 'version': 3, 'tables': data});
   }
 
   Future<void> restore(String json) async {
     final payload = jsonDecode(json);
     if (payload is! Map<String, dynamic> ||
         payload['format'] != 'adne-backup' ||
-        ![1, 2].contains(payload['version']) ||
+        ![1, 2, 3].contains(payload['version']) ||
         payload['tables'] is! Map<String, dynamic>) {
       throw FormatException(tr("Unsupported ADNE backup format."));
     }
@@ -343,6 +352,14 @@ class LocalStore {
           }
           if (!values.keys.every(columns.contains)) {
             throw FormatException(tr("The backup contains unknown fields."));
+          }
+          if (table == 'evaluations') {
+            final minute = values['reminder_minute'];
+            if ((values.containsKey('reminder_minute') &&
+                    (minute is! int || minute < 0 || minute >= 1440)) ||
+                (values.containsKey('notes') && values['notes'] is! String)) {
+              throw FormatException(tr("The backup contains invalid data."));
+            }
           }
           final key = row['key'];
           if (table == 'settings' &&

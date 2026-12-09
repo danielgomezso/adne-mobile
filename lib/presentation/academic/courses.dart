@@ -269,13 +269,19 @@ class _CourseScreenState extends State<CourseScreen> {
               ),
             ),
     );
+    final notes = TextEditingController(text: evaluation?['notes'] as String?);
     var date = evaluation?.date('date') ?? DateTime.now();
     var reminder = evaluation?['reminder'] == 1;
+    final savedMinute = evaluation?['reminder_minute'] as int? ?? 480;
+    var reminderTime = TimeOfDay(
+      hour: savedMinute ~/ 60,
+      minute: savedMinute % 60,
+    );
     bool scoreChanged = false;
     await editForm(
       context,
       title: evaluation == null ? tr("New evaluation") : tr("Edit evaluation"),
-      controllers: [name, total, score],
+      controllers: [name, total, score, notes],
       fields: (update) => [
         FormFieldText(name, tr("Evaluation name"), required: true),
         DateControl(tr("Date"), date, (value) => update(() => date = value)),
@@ -290,6 +296,7 @@ class _CourseScreenState extends State<CourseScreen> {
           padding: const EdgeInsets.only(bottom: 12),
           child: DropdownButtonFormField<ScoreScale>(
             initialValue: inputScale,
+            isExpanded: true,
             decoration: InputDecoration(labelText: tr("Input scale")),
             items: [
               for (final entry in scaleLabels.entries)
@@ -322,22 +329,39 @@ class _CourseScreenState extends State<CourseScreen> {
             optional: true,
           ),
         ),
+        FormFieldText(
+          notes,
+          tr("Notes and instructions (optional)"),
+          minLines: 2,
+          maxLines: 4,
+        ),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
-          title: Text(tr("Reminder at 08:00")),
+          title: Text(tr("Evaluation reminder")),
           value: reminder,
           onChanged: (value) => update(() => reminder = value),
         ),
+        if (reminder)
+          Builder(
+            builder: (fieldContext) => OutlinedButton.icon(
+              icon: const Icon(Icons.schedule),
+              label: Text(
+                tr("Reminder time: {0}", [reminderTime.format(fieldContext)]),
+              ),
+              onPressed: () async {
+                final selected = await showTimePicker(
+                  context: fieldContext,
+                  initialTime: reminderTime,
+                  helpText: tr("Choose reminder time"),
+                );
+                if (selected != null && fieldContext.mounted) {
+                  update(() => reminderTime = selected);
+                }
+              },
+            ),
+          ),
       ],
       save: () => state.save(() async {
-        if (reminder && !await state.reminders.requestPermission()) {
-          reminder = false;
-          state.show(
-            tr(
-              "Android blocked notifications. The evaluation will still be saved.",
-            ),
-          );
-        }
         final rawTotal = parseNumber(total.text)!;
         final max = (rawTotal * 100).round() / 100;
         final raw = parseNumber(score.text);
@@ -346,6 +370,25 @@ class _CourseScreenState extends State<CourseScreen> {
             : !scoreChanged && initial != null
             ? initial.toDouble()
             : inputScale.toPoints(raw, max);
+        final reminderMinute = reminderTime.hour * 60 + reminderTime.minute;
+        if (reminder &&
+            earned == null &&
+            localDateAtMinute(date, reminderMinute).isAfter(DateTime.now())) {
+          if (!await state.reminders.requestPermission()) {
+            reminder = false;
+            state.show(
+              tr(
+                "Android blocked notifications. The evaluation will still be saved.",
+              ),
+            );
+          } else if (!await state.reminders.requestExactAlarmPermission()) {
+            state.show(
+              tr(
+                "Without exact alarm permission, the reminder may be delayed.",
+              ),
+            );
+          }
+        }
         await state.store.write('evaluations', {
           'name': name.text.trim(),
           'rubric_id': rubric.id,
@@ -353,6 +396,8 @@ class _CourseScreenState extends State<CourseScreen> {
           'total_points': max,
           'earned_points': earned,
           'reminder': reminder ? 1 : 0,
+          'reminder_minute': reminderMinute,
+          'notes': notes.text.trim(),
         }, id: evaluation?.id);
         await state.refreshReminders();
       }),
@@ -496,8 +541,34 @@ class _CourseScreenState extends State<CourseScreen> {
                     ListTile(
                       contentPadding: EdgeInsets.zero,
                       title: Text(evaluation.string('name')),
-                      subtitle: Text(
-                        '${readableDate(evaluation.date('date'))} · ${_result(evaluation)}',
+                      subtitle: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${readableDate(evaluation.date('date'))} · ${_result(evaluation)}',
+                          ),
+                          if (evaluation.integer('reminder') == 1)
+                            Text(
+                              tr("Reminder time: {0}", [
+                                TimeOfDay(
+                                  hour:
+                                      evaluation.integer('reminder_minute') ~/
+                                      60,
+                                  minute:
+                                      evaluation.integer('reminder_minute') %
+                                      60,
+                                ).format(context),
+                              ]),
+                            ),
+                          if (evaluation.string('notes').trim().isNotEmpty) ...[
+                            const SizedBox(height: 8),
+                            Text(
+                              tr("Notes and instructions"),
+                              style: Theme.of(context).textTheme.titleSmall,
+                            ),
+                            Text(evaluation.string('notes')),
+                          ],
+                        ],
                       ),
                       trailing: archived
                           ? null

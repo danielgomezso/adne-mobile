@@ -46,7 +46,9 @@ CREATE TABLE evaluations (
   date TEXT NOT NULL CHECK (date(date, '+0 days') IS NOT NULL AND date(date, '+0 days') = date),
   total_points REAL NOT NULL CHECK (total_points > 0),
   earned_points REAL CHECK (earned_points BETWEEN 0 AND total_points),
-  reminder INTEGER NOT NULL DEFAULT 0 CHECK (reminder IN (0, 1))
+  reminder INTEGER NOT NULL DEFAULT 0 CHECK (reminder IN (0, 1)),
+  reminder_minute INTEGER NOT NULL DEFAULT 480 CHECK (reminder_minute BETWEEN 0 AND 1439),
+  notes TEXT NOT NULL DEFAULT ''
 );
 
 CREATE TABLE schedule_blocks (

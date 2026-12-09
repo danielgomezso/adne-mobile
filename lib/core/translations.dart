@@ -690,10 +690,35 @@ const translations = <String, Map<String, String>>{
     'pt': "Procedimento / Regulamento",
   },
   "Read only": {'es': "Solo lectura", 'zh': "只读", 'pt': "Somente leitura"},
-  "Reminder at 08:00": {
-    'es': "Recordatorio a las 08:00",
-    'zh': "08:00 提醒",
-    'pt': "Lembrete às 08:00",
+  "Evaluation reminder": {
+    'es': "Recordatorio de evaluación",
+    'zh': "评估提醒",
+    'pt': "Lembrete da avaliação",
+  },
+  "Choose reminder time": {
+    'es': "Elige la hora del recordatorio",
+    'zh': "选择提醒时间",
+    'pt': "Escolha o horário do lembrete",
+  },
+  "Reminder time: {0}": {
+    'es': "Hora del recordatorio: {0}",
+    'zh': "提醒时间：{0}",
+    'pt': "Horário do lembrete: {0}",
+  },
+  "Without exact alarm permission, the reminder may be delayed.": {
+    'es': "Sin permiso para alarmas exactas, el recordatorio puede retrasarse.",
+    'zh': "未授予精确闹钟权限，提醒可能会延迟。",
+    'pt': "Sem permissão para alarmes exatos, o lembrete pode atrasar.",
+  },
+  "Notes and instructions": {
+    'es': "Notas e instrucciones",
+    'zh': "备注与说明",
+    'pt': "Anotações e instruções",
+  },
+  "Notes and instructions (optional)": {
+    'es': "Notas e instrucciones (opcional)",
+    'zh': "备注与说明（选填）",
+    'pt': "Anotações e instruções (opcional)",
   },
   "Reset data": {
     'es': "Reiniciar datos",
