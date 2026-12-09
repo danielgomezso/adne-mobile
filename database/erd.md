@@ -1,6 +1,6 @@
 # ADNE SQLite data model
 
-The [SVG](erd.svg) and [PNG](erd.png) diagrams show the nine tables defined in [schema.sql](schema.sql). SQLite enables foreign-key enforcement at connection time.
+The [SVG](erd.svg) and [PNG](erd.png) diagrams show the ten tables defined in [schema.sql](schema.sql). SQLite enables foreign-key enforcement at connection time.
 
 ```mermaid
 erDiagram
@@ -78,6 +78,13 @@ erDiagram
     TEXT key PK
     TEXT value
   }
+  non_academic_tasks {
+    INTEGER id PK
+    TEXT title
+    TEXT description
+    TEXT task_date
+    TEXT created_at
+  }
 ```
 
 | Rule | Storage behavior |
@@ -87,4 +94,5 @@ erDiagram
 | Grades and archiving | A null `earned_points` is pending, while zero is a recorded grade. Archiving validates grades, category weights and expected counts in the same transaction as the update. Archived courses, categories and evaluations are read-only. |
 | Evaluation details | SQLite v3 adds `reminder_minute` (0–1439 minutes after local midnight, default 480 for 08:00) and `notes` (empty by default). Existing evaluations retain their reminder setting and grades. |
 | Important documents | Standalone records store a required title, one of five type codes, and text content. Users can find them by title, displayed type or content. |
-| Preferences and JSON | `settings` holds language, manual theme, scheduled interval, sound and the runner’s best score. Version 3 backups export all nine tables with evaluation reminder times and notes. Version 1 and 2 imports use the evaluation defaults. Version 1 imports also supply an empty documents table and migrate the student identifier. Import validates the dataset transactionally. |
+| Non-academic tasks | SQLite v4 adds independent calendar tasks with a required title, optional multiline description, a local date (`YYYY-MM-DD`) and a UTC creation timestamp. |
+| Preferences and JSON | `settings` holds language, manual theme, scheduled interval, sound and the runner’s best score. Version 4 backups include all ten tables. Versions 1–3 restore an empty tasks table, and versions 1–2 use the evaluation defaults. Version 1 also restores an empty documents table and migrates the student identifier. Import validates the dataset transactionally. |

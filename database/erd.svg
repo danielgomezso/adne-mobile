@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="960" height="772" viewBox="0 0 960 772" role="img" aria-labelledby="title describe">
-<title id="title">ADNE SQLite v3</title><desc id="describe">Nine SQLite tables and five foreign key relationships. The student profile, important documents and settings are standalone tables.</desc>
+<title id="title">ADNE SQLite v4</title><desc id="describe">Ten SQLite tables and five foreign key relationships. The student profile, important documents, settings and non-academic tasks are standalone tables.</desc>
 <rect width="960" height="772" fill="white"/>
 <rect x="42" y="35" width="6" height="42" rx="3" fill="#09B5C8"/>
-<text x="60" y="55" font-size="24" font-weight="700" fill="#033E44">ADNE / SQLite v3</text>
+<text x="60" y="55" font-size="24" font-weight="700" fill="#033E44">ADNE / SQLite v4</text>
 <text x="60" y="75" font-size="12" fill="#033E44">Entity relationship diagram</text>
 <g font-family="Rubik, sans-serif">
 <polyline points="126,240 126,308" fill="none" stroke="#033E44" stroke-width="2"/>
@@ -93,10 +93,18 @@
 <text x="374" y="570" font-size="13" fill="#033E44">title   TEXT</text>
 <text x="374" y="588" font-size="13" fill="#033E44">type   TEXT</text>
 <text x="374" y="606" font-size="13" fill="#033E44">content   TEXT</text>
-<rect x="662" y="541" width="256" height="79" rx="12" fill="#F4FAFB" stroke="#E1F3F5"/>
+<rect x="362" y="646" width="256" height="79" rx="12" fill="#F4FAFB" stroke="#E1F3F5"/>
+<rect x="362" y="646" width="256" height="33" rx="10" fill="#033E44"/>
+<text x="374" y="668" font-size="15" font-weight="700" fill="white">settings</text>
+<text x="374" y="693" font-size="13" fill="#033E44">key   TEXT · PK</text>
+<text x="374" y="711" font-size="13" fill="#033E44">value   TEXT</text>
+<rect x="662" y="541" width="256" height="133" rx="12" fill="#F4FAFB" stroke="#E1F3F5"/>
 <rect x="662" y="541" width="256" height="33" rx="10" fill="#033E44"/>
-<text x="674" y="563" font-size="15" font-weight="700" fill="white">settings</text>
-<text x="674" y="588" font-size="13" fill="#033E44">key   TEXT · PK</text>
-<text x="674" y="606" font-size="13" fill="#033E44">value   TEXT</text>
+<text x="674" y="563" font-size="15" font-weight="700" fill="white">non_academic_tasks</text>
+<text x="674" y="588" font-size="13" fill="#033E44">id   INTEGER · PK</text>
+<text x="674" y="606" font-size="13" fill="#033E44">title   TEXT</text>
+<text x="674" y="624" font-size="13" fill="#033E44">description   TEXT</text>
+<text x="674" y="642" font-size="13" fill="#033E44">task_date   TEXT</text>
+<text x="674" y="660" font-size="13" fill="#033E44">created_at   TEXT</text>
 <text x="42" y="745" font-size="12" fill="#033E44">PK = primary key    ·    FK = foreign key    ·    0..* = zero or more records</text>
 </g></svg>
