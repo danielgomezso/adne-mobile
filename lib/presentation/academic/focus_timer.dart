@@ -18,7 +18,8 @@ class FocusTimer extends StatefulWidget {
   State<FocusTimer> createState() => _FocusTimerState();
 }
 
-class _FocusTimerState extends State<FocusTimer> with WidgetsBindingObserver {
+class _FocusTimerState extends State<FocusTimer>
+    with WidgetsBindingObserver, AutomaticKeepAliveClientMixin<FocusTimer> {
   static const presets = <FocusPlan>[
     (focus: 25, rest: 5, rounds: 4),
     (focus: 50, rest: 10, rounds: 3),
@@ -38,6 +39,9 @@ class _FocusTimerState extends State<FocusTimer> with WidgetsBindingObserver {
   Duration block = const Duration(minutes: 25);
 
   FocusPlan get plan => mode == presets.length ? custom : presets[mode];
+
+  @override
+  bool get wantKeepAlive => true;
 
   @override
   void initState() {
@@ -178,6 +182,7 @@ class _FocusTimerState extends State<FocusTimer> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final seconds = (remaining.inMilliseconds / 1000).ceil();
     final digits =
         '${(seconds ~/ 60).toString().padLeft(2, '0')}:${(seconds % 60).toString().padLeft(2, '0')}';

@@ -193,5 +193,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Updated task'), findsNothing);
     expect(store.data[LocalStore.nonAcademicTasks], isEmpty);
+
+    final startTimer = find.widgetWithText(FilledButton, 'Start');
+    final pauseTimer = find.widgetWithText(FilledButton, 'Pause');
+    await tester.scrollUntilVisible(startTimer, 100);
+    await tester.pumpAndSettle();
+    await tester.tap(startTimer);
+    await tester.pump();
+    await tester.scrollUntilVisible(day, -100);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(pauseTimer, 100);
+    await tester.pumpAndSettle();
+    await tester.tap(pauseTimer);
+    await tester.pump();
+    expect(startTimer, findsOneWidget);
   });
 }
